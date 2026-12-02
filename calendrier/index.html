@@ -148,6 +148,16 @@ canvas#map.pan { cursor: grab; }
 .rnotes b { color: var(--warn); }
 .chips button .pn { font-style: normal; font-size: 10px; margin-left: 2px; }
 #addr .note { margin-top: 8px; }
+.note.rap { display: grid; gap: 6px; background: var(--soft); border-left: 3px solid var(--warn); border-radius: 6px; padding: 6px 8px; }
+.note.rap .nt { color: var(--fg); font-weight: 600; }
+.note .ga { font-style: normal; font-weight: 500; color: var(--muted); font-size: 12px; }
+.note .np { display: flex; flex-wrap: wrap; gap: 4px 12px; }
+.note .np .linkbtn { padding: 0; font-size: 13px; }
+.note label.ng { display: flex; align-items: center; gap: 8px; font-size: 14px; }
+.note.edit label { text-transform: none; letter-spacing: normal; color: var(--fg); font-weight: 500; }
+.note .np small { color: var(--muted); }
+.note label.ng input { width: 20px; height: 20px; margin: 0; }
+#nextAd .nrap { display: block; color: var(--warn); font-weight: 600; margin-top: 2px; }
 .chips button.hl { outline: 3px solid var(--fg); outline-offset: 1px; }
 .addr .acts { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-top: 10px; }
 .btn { border: 1px solid var(--line); background: var(--soft); border-radius: 7px; padding: 7px 10px; font-weight: 600; font-size: 14px; text-align: center; }
@@ -847,10 +857,10 @@ function detailHtml(s, n) {
     const odd = vis.filter(i => S.data.pts[i][3] % 2), even = vis.filter(i => !(S.data.pts[i][3] % 2));
     const chip = i => {
       const q = S.data.pts[i], v = DM.get(akey(i)) || 0;
-      return `<button data-i="${i}" class="${i === S.flash ? "hl " : ""}${v === 1 ? "d1" : v === 2 ? "d2" : ""}" aria-pressed="${v === 1}" title="${q[3]}${q[4] ? " " + esc(q[4]) : ""} : ${STLAB[v]}" style="${v === 1 ? "background:" + col : ""}">${q[3]}${q[4] ? " " + esc(q[4]) : ""}${v === 2 && (noteOf(i) || noteBrut(i)) ? '<i class="pn">✎</i>' : ""}</button>`;
+      return `<button data-i="${i}" class="${i === S.flash ? "hl " : ""}${v === 1 ? "d1" : v === 2 ? "d2" : ""}" aria-pressed="${v === 1}" title="${q[3]}${q[4] ? " " + esc(q[4]) : ""} : ${STLAB[v]}" style="${v === 1 ? "background:" + col : ""}">${q[3]}${q[4] ? " " + esc(q[4]) : ""}${noteMarque(i, v)}</button>`;
     };
     const sel = vis.includes(S.flash)
-      ? (() => { const q = S.data.pts[S.flash], v = DM.get(akey(S.flash)) || 0; return `<div class="selact"><span class="st">${esc(String(q[3]) + (q[4] ? " " + q[4] : ""))} : <b>${STLAB[v]}</b></span><button class="btn seemap" data-v="${r.v}" type="button">Voir sur le plan</button>${v === 2 ? noteHtml(S.flash) : ""}</div>`; })()
+      ? (() => { const q = S.data.pts[S.flash], v = DM.get(akey(S.flash)) || 0; return `<div class="selact"><span class="st">${esc(String(q[3]) + (q[4] ? " " + q[4] : ""))} : <b>${STLAB[v]}</b></span><button class="btn seemap" data-v="${r.v}" type="button">Voir sur le plan</button>${blocNotes(S.flash)}</div>`; })()
       : `<button class="linkbtn seemap" data-v="${r.v}" type="button">Voir la rue sur le plan</button>`;
     const chips = even.length && odd.length ? odd.map(chip).join("") + '<span class="sep"></span>' + even.map(chip).join("") : vis.map(chip).join("");
     rows += `<li class="ck${all ? " done" : ""}"><button class="box" data-v="${r.v}" aria-pressed="${all ? "true" : d ? "mixed" : "false"}" aria-label="Rue faite" style="${all ? "background:" + col : ""}">${all ? "✓" : ""}</button><div class="rn" data-v="${r.v}"><div class="r"><span class="o" style="background:${col}">${k + 1}</span>${esc(r.name)}</div><div class="n">${esc(r.detail)}</div>${open ? `<div class="chips">${chips}</div>${sel}${notesRue(ids)}` : ""}</div><span class="c">${d}/${r.n}${nr ? ` <i>${nr}</i>` : ""}</span></li>`;
@@ -964,7 +974,7 @@ function renderNext() {
   if (NEXT.key === key && !el.hidden) return;
   NEXT.key = key; el.hidden = false;
   const so = sectorBy(S.assign[i]), rk = so ? routeOrder(so.c).indexOf(p[2]) + 1 : 0;
-  el.innerHTML = `<div class="t"><small>Prochaine adresse${so ? " de " + esc(so.name) : ""}${rk ? ", rue n° " + rk : ""}, à ${dist} m</small><b>${esc(addrLabel(i))}</b></div><button class="btn primary" id="nFait" type="button">Fait</button><button class="btn" id="nRep" type="button">À repasser</button>`;
+  el.innerHTML = `<div class="t"><small>Prochaine adresse${so ? " de " + esc(so.name) : ""}${rk ? ", rue n° " + rk : ""}, à ${dist} m</small><b>${esc(addrLabel(i))}</b>${rapCourt(i)}</div><button class="btn primary" id="nFait" type="button">Fait</button><button class="btn" id="nRep" type="button">À repasser</button>`;
   const setv = v => {
     setSt(i, v); saveDone(); NEXT.key = null;
     const u = document.querySelector(".rues ul"), t = u ? u.scrollTop : 0; renderPanel(); const u2 = document.querySelector(".rues ul"); if (u2) u2.scrollTop = t;
@@ -1003,7 +1013,7 @@ function renderHint() {
     const vst = stOf(i);
     const ck = cur ? `<div class="ckrow"><button class="btn${vst === 1 ? "" : " primary"}" id="aCk1">${vst === 1 ? "Annuler « fait »" : "Fait"}</button><button class="btn" id="aCk2">${vst === 2 ? "Annuler" : "À repasser"}</button><button class="btn" id="aSee">Voir dans la liste</button></div>` : "";
     a.innerHTML = `<div class="head"><div><div class="num">${esc(addrLabel(i))}${vst === 1 ? " ✓" : vst === 2 ? " ↻" : ""}</div><div class="cur">${cur ? "Tournée " + esc(cur.name) : "Sans tournée"}</div></div><button class="x" id="aClose" aria-label="Fermer">×</button></div>
-      ${ck}${cur && vst === 2 ? noteHtml(i) : ""}${S.readonly ? "" : verb ? `<div class="acts">
+      ${ck}${cur ? blocNotes(i) : ""}${S.readonly ? "" : verb ? `<div class="acts">
         <button class="btn primary" data-a="one">${S.erase ? "Retirer ce numéro" : "Ce numéro"}</button>
         <button class="btn" data-a="street">Toute la rue</button>
         <button class="btn" data-a="side">Côté ${par} de la rue</button>
@@ -1467,19 +1477,29 @@ if (SYNC.url) {
   document.addEventListener("visibilitychange", () => { if (!document.hidden) syncPull(); });
   window.addEventListener("online", () => { SYNC.q.length ? syncPush() : syncPull(); });
 }
-/* ---------- Notes sur les adresses à repasser ----------
-   Une note courte (40 caractères, sans nom) sur une adresse « à repasser », partagée avec l'équipe.
-   Chiffrée sur le téléphone avec le code de l'amicale (le même que l'appli) avant d'aller dans la base :
-   sans le code, la base ne contient que du charabia. Base : notes/{commune}/k{voie}:{numéro}:{suffixe} = "iv.chiffré".
-   Le code est lu dans la mémoire de l'appli (même adresse, clé amicale-code), sinon demandé une fois.
-   Une note n'est jamais effacée toute seule : seulement avec « Effacer », ou à la remise à zéro de fin de campagne.
-   Elle ne s'affiche que si l'adresse est « à repasser ». */
+/* ---------- Notes et rappels sur les adresses ----------
+   Note : texte court (40 caractères, noms permis) sur une adresse cochée (fait ou à repasser), partagé avec l'équipe.
+     Base : notes/{commune}/k{voie}:{numéro}:{suffixe} = "iv.chiffré". Effacée à la fin de la campagne (nœud « notes »).
+   Rappel : une note gardée pour l'an prochain (case « Garder pour l'an prochain »).
+     Base : rappels/{commune}/k... = "iv.chiffré" de {"t": texte, "d": "AAAA-MM-JJ"} (date où on l'a gardé).
+     Le nœud « rappels » n'est PAS effacé à la fin de la campagne. L'année suivante, le rappel s'affiche sur
+     l'adresse, même non cochée, avec « Garder encore un an » ou « Retirer ». Il s'efface tout seul 16 mois
+     après la date où on l'a gardé (choix de Thomas, 02/12/2026).
+   Tout est chiffré sur le téléphone avec le code de l'amicale (le même que l'appli) : sans le code, la base ne
+   contient que du charabia. Le code est lu dans la mémoire de l'appli (même adresse, clé amicale-code), sinon
+   demandé une fois. */
 const NOTE_SEL = "Calendrier Gerzat, notes V1";
-const NOTE_VERIF = "yhSBxwst+R5Xc/Zv.ckfamoKd1d3HnF/CZ6xSniNqGtSQgbU1";
+const NOTE_VERIF = "HtNldvjmfuGucYNk.zQFBbqQijrcAo/VVHfUT6IYR4jOxuMvY";
 const NOTE_MAX = 40;
+const RAP_MOIS = 16;
+const NOTE_PREDEF = ["Ne souhaite pas de calendrier"];
 const NOTES = { cle: null, pret: false, brut: {}, txt: {}, q: [], edit: -1, demande: false, refus: false, es: null, esC: null };
+const RAP = { brut: {}, val: {} };
 try { NOTES.q = JSON.parse(localStorage.getItem("cg-nq") || "[]"); } catch (e) { NOTES.q = []; }
-for (const c of ["gerzat", "aulnat", "malintrat"]) { try { NOTES.brut[c] = JSON.parse(localStorage.getItem("cg-notes-" + c) || "{}"); } catch (e) { NOTES.brut[c] = {}; } }
+for (const c of ["gerzat", "aulnat", "malintrat"]) {
+  try { NOTES.brut[c] = JSON.parse(localStorage.getItem("cg-notes-" + c) || "{}"); } catch (e) { NOTES.brut[c] = {}; }
+  try { RAP.brut[c] = JSON.parse(localStorage.getItem("cg-rappels-" + c) || "{}"); } catch (e) { RAP.brut[c] = {}; }
+}
 const n64 = u => btoa(String.fromCharCode(...u));
 const u64 = s => Uint8Array.from(atob(s), ch => ch.charCodeAt(0));
 async function noteCle(code) {
@@ -1497,20 +1517,43 @@ async function noteEnc(cle, t) {
   const iv = crypto.getRandomValues(new Uint8Array(12));
   return n64(iv) + "." + n64(new Uint8Array(await crypto.subtle.encrypt({ name: "AES-GCM", iv }, cle, new TextEncoder().encode(t))));
 }
+/* Dates : la saison commence le 1er août ; un rappel gardé depuis cette date est « de cette année » */
+function aujourdhui() { const d = new Date(); return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0"); }
+function debutSaison() { const d = new Date(), y = d.getMonth() >= 7 ? d.getFullYear() : d.getFullYear() - 1; return y + "-08-01"; }
+function rapExpire(r) { const d = new Date(r.d + "T12:00:00"); d.setMonth(d.getMonth() + RAP_MOIS); return d < new Date(); }
+function rapCetteAnnee(r) { return r.d >= debutSaison(); }
 function noteOf(i) { const m = NOTES.txt[S.communeId]; return m ? m[akey(i)] || "" : ""; }
 function noteBrut(i) { const m = NOTES.brut[S.communeId]; return !!(m && m[akey(i)]); }
+function rapOf(i) { const m = RAP.val[S.communeId]; return m ? m[akey(i)] || null : null; }
+function rapBrut(i) { const m = RAP.brut[S.communeId]; return !!(m && m[akey(i)]); }
+// Rappel à montrer : toujours, sauf s'il est déjà affiché comme note de cette année (même texte)
+function rapVisible(i) { const r = rapOf(i); return r && noteOf(i) !== r.t ? r : null; }
 function noteEnCours() { const a = document.activeElement; return !!(a && a.classList && a.classList.contains("noteIn")); }
-function noteGarder(c) { try { localStorage.setItem("cg-notes-" + c, JSON.stringify(NOTES.brut[c] || {})); } catch (e) {} }
+function noteGarder(c) {
+  try { localStorage.setItem("cg-notes-" + c, JSON.stringify(NOTES.brut[c] || {})); localStorage.setItem("cg-rappels-" + c, JSON.stringify(RAP.brut[c] || {})); } catch (e) {}
+}
+function qGarder() { try { localStorage.setItem("cg-nq", JSON.stringify(NOTES.q)); } catch (e) {} }
 async function noteLire(c) {
-  const out = {};
-  if (NOTES.cle) for (const k in NOTES.brut[c] || {}) { try { out[k] = await noteDec(NOTES.cle, NOTES.brut[c][k]); } catch (e) {} }
-  NOTES.txt[c] = out;
+  const out = {}, rv = {};
+  if (NOTES.cle) {
+    for (const k in NOTES.brut[c] || {}) { try { out[k] = await noteDec(NOTES.cle, NOTES.brut[c][k]); } catch (e) {} }
+    for (const k in RAP.brut[c] || {}) {
+      try {
+        const r = JSON.parse(await noteDec(NOTES.cle, RAP.brut[c][k]));
+        if (!r || !r.t || !/^\d{4}-\d{2}-\d{2}$/.test(r.d || "")) continue;
+        if (rapExpire(r)) { mettre("rappels", c, k, null); continue; }   // plus de 16 mois : on l'efface
+        rv[k] = r;
+      } catch (e) {}
+    }
+  }
+  NOTES.txt[c] = out; RAP.val[c] = rv;
 }
 function noteRafraichir() {
   if (S.view !== "plan" || noteEnCours()) return;
   const u = document.querySelector(".rues ul"), t = u ? u.scrollTop : 0;
   renderPanel(); const u2 = document.querySelector(".rues ul"); if (u2) u2.scrollTop = t;
   if (S.selected >= 0) renderHint();
+  NEXT.key = null; if (typeof GPS !== "undefined" && GPS.pos) renderNext();
   const f = document.querySelector(".noteIn"); if (f) { f.focus(); const v = f.value; f.value = ""; f.value = v; }
 }
 async function noteDemarrer() {
@@ -1521,43 +1564,60 @@ async function noteDemarrer() {
   for (const c in NOTES.brut) await noteLire(c);
   noteRafraichir();
 }
+/* Lecture de la base : notes et rappels de la commune */
 async function notesPull(c) {
   if (!SYNC.url || NOTES.busy) return;
-  try {
-    const r = await fetch(SYNC.url + "/notes/" + c + ".json", { cache: "no-store" });
-    if (!r.ok) { if (r.status === 401 || r.status === 403) NOTES.refus = true; return; }
-    const j = (await r.json()) || {}, m = {};
-    for (const k in j) if (typeof j[k] === "string") m[k.replace(/^k/, "")] = j[k];
-    for (const op of NOTES.q) if (op.c === c) { op.v ? m[op.k] = op.v : delete m[op.k]; }
-    const avant = JSON.stringify(NOTES.brut[c] || {});
-    NOTES.brut[c] = m; NOTES.refus = false;
-    if (JSON.stringify(m) !== avant) { noteGarder(c); await noteLire(c); if (c === S.communeId) noteRafraichir(); }
-  } catch (e) {}
+  let change = false;
+  for (const [n, brut] of [["notes", NOTES.brut], ["rappels", RAP.brut]]) {
+    try {
+      const r = await fetch(SYNC.url + "/" + n + "/" + c + ".json", { cache: "no-store" });
+      if (!r.ok) { if (r.status === 401 || r.status === 403) NOTES.refus = true; continue; }
+      const j = (await r.json()) || {}, m = {};
+      for (const k in j) if (typeof j[k] === "string") m[k.replace(/^k/, "")] = j[k];
+      for (const op of NOTES.q) if ((op.n || "notes") === n && op.c === c) { op.v ? m[op.k] = op.v : delete m[op.k]; }
+      if (JSON.stringify(m) !== JSON.stringify(brut[c] || {})) { brut[c] = m; change = true; }
+    } catch (e) {}
+  }
+  if (change) { noteGarder(c); await noteLire(c); if (c === S.communeId) noteRafraichir(); }
 }
 async function notesPush() {
   if (!SYNC.url || NOTES.busy || !NOTES.q.length) return;
   NOTES.busy = true;
   const op = NOTES.q[0];
   try {
-    const r = await fetch(SYNC.url + "/notes/" + op.c + ".json", { method: "PATCH", body: JSON.stringify({ ["k" + op.k]: op.v || null }) });
-    if (r.status === 401 || r.status === 403) { NOTES.refus = true; NOTES.q.shift(); toast("Les notes ne sont pas encore activées. La note reste sur ce téléphone."); }
+    const r = await fetch(SYNC.url + "/" + (op.n || "notes") + "/" + op.c + ".json", { method: "PATCH", body: JSON.stringify({ ["k" + op.k]: op.v || null }) });
+    if (r.status === 401 || r.status === 403) { NOTES.refus = true; NOTES.q.shift(); toast("Cette fonction n'est pas encore activée. La note reste sur ce téléphone."); }
     else if (!r.ok) throw new Error(r.status);
     else NOTES.q.shift();
-    try { localStorage.setItem("cg-nq", JSON.stringify(NOTES.q)); } catch (e) {}
+    qGarder();
   } catch (e) { NOTES.busy = false; setTimeout(notesPush, 15000); return; }
   NOTES.busy = false;
   if (NOTES.q.length) notesPush();
 }
-async function noteEcrire(i, texte) {
-  const c = S.communeId, k = akey(i), t = texte.trim().slice(0, NOTE_MAX);
-  const v = t ? await noteEnc(NOTES.cle, t) : null;
-  NOTES.brut[c] = NOTES.brut[c] || {}; NOTES.txt[c] = NOTES.txt[c] || {};
-  if (v) { NOTES.brut[c][k] = v; NOTES.txt[c][k] = t; } else { delete NOTES.brut[c][k]; delete NOTES.txt[c][k]; }
+/* Écrire dans la base (n = "notes" ou "rappels"), v chiffré ou null pour effacer */
+function mettre(n, c, k, v) {
+  const brut = n === "notes" ? NOTES.brut : RAP.brut;
+  brut[c] = brut[c] || {};
+  v ? brut[c][k] = v : delete brut[c][k];
   noteGarder(c);
-  NOTES.q = NOTES.q.filter(op => !(op.c === c && op.k === k)); NOTES.q.push({ c, k, v });
-  try { localStorage.setItem("cg-nq", JSON.stringify(NOTES.q)); } catch (e) {}
-  notesPush();
+  NOTES.q = NOTES.q.filter(op => !((op.n || "notes") === n && op.c === c && op.k === k)); NOTES.q.push({ n, c, k, v });
+  qGarder(); notesPush();
 }
+async function noteEcrire(i, texte, garderAn) {
+  const c = S.communeId, k = akey(i), t = texte.trim().slice(0, NOTE_MAX);
+  NOTES.txt[c] = NOTES.txt[c] || {}; RAP.val[c] = RAP.val[c] || {};
+  if (t) { NOTES.txt[c][k] = t; mettre("notes", c, k, await noteEnc(NOTES.cle, t)); }
+  else { delete NOTES.txt[c][k]; mettre("notes", c, k, null); }
+  const r = rapOf(i);
+  if (t && garderAn) { const nr = { t, d: aujourdhui() }; RAP.val[c][k] = nr; mettre("rappels", c, k, await noteEnc(NOTES.cle, JSON.stringify(nr))); }
+  else if (r && rapCetteAnnee(r)) { delete RAP.val[c][k]; mettre("rappels", c, k, null); }   // décoché : on ne le garde plus
+}
+async function rapGarderEncore(i) {
+  const c = S.communeId, k = akey(i), r = rapOf(i); if (!r) return;
+  const nr = { t: r.t, d: aujourdhui() }; RAP.val[c][k] = nr;
+  mettre("rappels", c, k, await noteEnc(NOTES.cle, JSON.stringify(nr)));
+}
+function rapRetirer(i) { const c = S.communeId, k = akey(i); if (RAP.val[c]) delete RAP.val[c][k]; mettre("rappels", c, k, null); }
 function noteLive(c) {
   if (!SYNC.url || !window.EventSource || NOTES.esC === c) return;
   if (NOTES.es) NOTES.es.close();
@@ -1568,36 +1628,75 @@ function noteLive(c) {
     NOTES.es.addEventListener("put", on); NOTES.es.addEventListener("patch", on);
   } catch (e) { NOTES.es = null; }
 }
-/* Ce qui s'affiche : sous une adresse « à repasser » (liste et fenêtre du plan) */
+/* ---------- Ce qui s'affiche ---------- */
+// Rappel de l'an dernier : sur l'adresse, cochée ou non
+function rappelHtml(i) {
+  const r = rapVisible(i);
+  if (r && !rapCetteAnnee(r)) return `<div class="note rap"><span class="nt">📌 Rappel de l'an dernier : ${esc(r.t)}</span>
+    <div class="nb"><button class="btn" data-note="garder" data-i="${i}" type="button">Garder encore un an</button><button class="btn" data-note="retirer" data-i="${i}" type="button">Retirer</button></div></div>`;
+  if (r) return `<div class="note rap"><span class="nt">📌 ${esc(r.t)} <em class="ga">gardé pour l'an prochain</em></span>
+    <div class="nb"><button class="btn" data-note="retirer" data-i="${i}" type="button">Retirer</button></div></div>`;
+  if (!NOTES.cle && rapBrut(i) && !noteBrut(i)) return `<div class="note rap"><span class="nt">📌 Rappel de l'équipe</span><button class="linkbtn" data-note="edit" data-i="${i}" type="button">Lire</button></div>`;
+  return "";
+}
+// Note de cette année : sur une adresse cochée (fait ou à repasser)
 function noteHtml(i) {
-  if (!SYNC.url || !NOTES.pret) return "";
-  const t = noteOf(i), cachee = !t && noteBrut(i) && !NOTES.cle;
-  if (NOTES.edit === i && !NOTES.cle) return `<div class="note edit"><label>Code de l'amicale, le même que pour l'appli<input class="noteIn" id="noteCode" type="password" autocomplete="off"></label>
-    <div class="nb"><button class="btn primary" data-note="code" data-i="${i}" type="button">Valider</button><button class="btn" data-note="annuler" type="button">Annuler</button></div>
-    ${NOTES.demande ? '<small class="nerr">Code incorrect.</small>' : "<small>Demandé une seule fois sur ce téléphone.</small>"}</div>`;
-  if (NOTES.edit === i) return `<div class="note edit"><input class="noteIn" id="noteIn" maxlength="${NOTE_MAX}" value="${esc(t)}" placeholder="Ex. 2e étage gauche, repasser le soir" autocomplete="off">
+  const t = noteOf(i), r = rapOf(i), garde = !!(r && rapCetteAnnee(r)), cachee = !t && noteBrut(i) && !NOTES.cle;
+  if (NOTES.edit === i) return `<div class="note edit"><input class="noteIn" id="noteIn" maxlength="${NOTE_MAX}" value="${esc(t)}" placeholder="${stOf(i) === 2 ? "Ex. 2e étage gauche, repasser le soir" : "Ex. reste l'appartement du 3e"}" autocomplete="off">
+    <div class="np"><small>Choix rapide :</small>${NOTE_PREDEF.map(p => `<button class="linkbtn" data-note="predef" data-t="${esc(p)}" type="button">${esc(p)}</button>`).join("")}</div>
+    <label class="ng"><input type="checkbox" id="noteKeep"${garde ? " checked" : ""}> Garder pour l'an prochain</label>
     <div class="nb"><button class="btn primary" data-note="ok" data-i="${i}" type="button">Enregistrer</button>${t ? `<button class="btn" data-note="effacer" data-i="${i}" type="button">Effacer</button>` : ""}<button class="btn" data-note="annuler" type="button">Annuler</button></div>
-    <small>${NOTE_MAX} caractères au plus. Pas de nom. Visible par l'équipe.</small></div>`;
-  if (t) return `<div class="note"><span class="nt">✎ ${esc(t)}</span><button class="linkbtn" data-note="edit" data-i="${i}" type="button">Modifier</button></div>`;
+    <small>${NOTE_MAX} caractères au plus.</small></div>`;
+  if (t) return `<div class="note"><span class="nt">✎ ${esc(t)}${garde ? ' <em class="ga">📌 gardée pour l\'an prochain</em>' : ""}</span><button class="linkbtn" data-note="edit" data-i="${i}" type="button">Modifier</button></div>`;
   if (cachee) return `<div class="note"><span class="nt">✎ Note de l'équipe</span><button class="linkbtn" data-note="edit" data-i="${i}" type="button">Lire</button></div>`;
   return `<div class="note"><button class="linkbtn" data-note="edit" data-i="${i}" type="button">+ Ajouter une note</button></div>`;
 }
-/* Sous une rue ouverte : les notes des adresses à repasser de cette rue */
+// Tout le bloc d'une adresse (liste et fenêtre du plan)
+function blocNotes(i) {
+  if (!SYNC.url || !NOTES.pret || i < 0) return "";
+  if (NOTES.edit === i && !NOTES.cle) return `<div class="note edit"><label>Code de l'amicale, le même que pour l'appli<input class="noteIn" id="noteCode" type="password" autocomplete="off"></label>
+    <div class="nb"><button class="btn primary" data-note="code" data-i="${i}" type="button">Valider</button><button class="btn" data-note="annuler" type="button">Annuler</button></div>
+    ${NOTES.demande ? '<small class="nerr">Code incorrect.</small>' : "<small>Demandé une seule fois sur ce téléphone.</small>"}</div>`;
+  return rappelHtml(i) + (stOf(i) ? noteHtml(i) : "");
+}
+// Petit signe sur le numéro : ✎ note, 📌 rappel de l'an dernier
+function noteMarque(i, v) {
+  if (!SYNC.url || !NOTES.pret) return "";
+  if (rapVisible(i) || (!NOTES.cle && rapBrut(i) && !noteBrut(i))) return '<i class="pn">📌</i>';
+  return v && (noteOf(i) || noteBrut(i)) ? '<i class="pn">✎</i>' : "";
+}
+// Sous une rue ouverte : les rappels et les notes de la rue
 function notesRue(ids) {
   if (!SYNC.url || !NOTES.pret) return "";
-  const DM = doneMap(), l = ids.filter(i => DM.get(akey(i)) === 2 && (noteOf(i) || noteBrut(i)) && NOTES.edit !== i && i !== S.flash);
+  const DM = doneMap(), l = ids.filter(i => i !== S.flash && NOTES.edit !== i && (rapVisible(i) || (DM.get(akey(i)) && (noteOf(i) || noteBrut(i))) || (!NOTES.cle && rapBrut(i))));
   if (!l.length) return "";
-  return `<div class="rnotes">${l.map(i => { const q = S.data.pts[i], t = noteOf(i);
-    return `<button type="button" data-note="edit" data-i="${i}"><b>${q[3]}${q[4] ? " " + esc(q[4]) : ""}</b> ${t ? esc(t) : "note de l'équipe (code)"}</button>`; }).join("")}</div>`;
+  return `<div class="rnotes">${l.map(i => {
+    const q = S.data.pts[i], num = `<b>${q[3]}${q[4] ? " " + esc(q[4]) : ""}</b>`, ra = rapVisible(i), t = DM.get(akey(i)) ? noteOf(i) : "";
+    const txt = t ? "✎ " + esc(t) : ra ? "📌 " + esc(ra.t) + (rapCetteAnnee(ra) ? "" : " (an dernier)") : NOTES.cle ? "" : "note de l'équipe (code)";
+    return `<button type="button" data-note="edit" data-i="${i}">${num} ${txt}</button>`; }).join("")}</div>`;
+}
+// Dans le bandeau « Prochaine adresse » : le rappel, avant de sonner
+function rapCourt(i) {
+  const r = rapOf(i);
+  return r ? `<small class="nrap">📌 ${esc(r.t)}</small>` : "";
 }
 /* Les boutons des notes : interceptés avant le reste (sinon toucher la note ouvrirait ou fermerait la rue) */
 document.addEventListener("click", async e => {
   const zone = e.target.closest && e.target.closest(".note, .rnotes");
   if (!zone) return;
   e.stopPropagation();
+  if (e.target.id === "noteKeep" || e.target.closest("label.ng")) return;   // la case se coche normalement
   const b = e.target.closest("[data-note]"); if (!b) return;
   const act = b.dataset.note, i = +b.dataset.i;
-  if (act === "edit") { NOTES.edit = i; NOTES.demande = false; if (S.flash !== i) { S.flash = i; S.expand.add(S.data.pts[i][2]); } }
+  if (act === "predef") {
+    const f = $("noteIn"); if (f) f.value = b.dataset.t;
+    const k = $("noteKeep"); if (k) k.checked = true;
+    return;
+  }
+  if (act === "edit") {
+    S.flash = i; S.expand.add(S.data.pts[i][2]); NOTES.demande = false;
+    NOTES.edit = (!NOTES.cle || stOf(i)) ? i : -1;   // non cochée : on montre seulement le rappel
+  }
   else if (act === "annuler") NOTES.edit = -1;
   else if (act === "code") {
     const f = $("noteCode"), code = f ? f.value.trim() : "";
@@ -1605,12 +1704,19 @@ document.addEventListener("click", async e => {
     b.disabled = true; b.textContent = "Vérification…";
     const cle = await noteCle(code).catch(() => null);
     if (!cle) { NOTES.demande = true; }
-    else { NOTES.cle = cle; NOTES.demande = false; try { localStorage.setItem("amicale-code", code); } catch (er) {} for (const c in NOTES.brut) await noteLire(c); if (noteOf(i)) NOTES.edit = -1; }
+    else {
+      NOTES.cle = cle; NOTES.demande = false; try { localStorage.setItem("amicale-code", code); } catch (er) {}
+      for (const c in NOTES.brut) await noteLire(c);
+      if (noteOf(i) || rapOf(i) || !stOf(i)) NOTES.edit = -1;
+    }
   }
   else if (act === "ok" || act === "effacer") {
-    const f = $("noteIn"), t = act === "ok" && f ? f.value : "";
-    NOTES.edit = -1; await noteEcrire(i, t); toast(addrLabel(i) + (t.trim() ? " : note enregistrée" : " : note effacée"));
+    const f = $("noteIn"), k = $("noteKeep"), t = act === "ok" && f ? f.value : "";
+    NOTES.edit = -1; await noteEcrire(i, t, !!(k && k.checked));
+    toast(addrLabel(i) + (t.trim() ? (k && k.checked ? " : note gardée pour l'an prochain" : " : note enregistrée") : " : note effacée"));
   }
+  else if (act === "garder") { await rapGarderEncore(i); toast(addrLabel(i) + " : rappel gardé encore un an"); }
+  else if (act === "retirer") { rapRetirer(i); toast(addrLabel(i) + " : rappel retiré"); }
   document.activeElement && document.activeElement.blur && document.activeElement.blur();
   noteRafraichir();
 }, true);
