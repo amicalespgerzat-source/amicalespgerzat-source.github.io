@@ -132,6 +132,22 @@ canvas#map.pan { cursor: grab; }
 .rues .seemap.linkbtn { display: block; margin: 2px 0 4px; font-size: 13px; }
 .rues .selact { display: flex; gap: 6px; margin: 4px 0 6px; }
 .rues .selact .btn { flex: 1; padding: 8px 6px; font-size: 14px; }
+.rues .selact { flex-wrap: wrap; }
+.note { flex-basis: 100%; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin: 6px 0 2px; font-size: 13.5px; }
+.note .nt { flex: 1; min-width: 0; color: var(--warn); font-weight: 600; overflow-wrap: anywhere; }
+.note.edit { display: grid; gap: 6px; background: var(--soft); border: 1px solid var(--line); border-radius: 8px; padding: 8px; }
+.note.edit label { display: grid; gap: 4px; font-size: 13px; }
+.note input { font: inherit; font-size: 16px; padding: 8px; border: 1px solid var(--line); border-radius: 6px; background: var(--panel); color: var(--fg); width: 100%; box-sizing: border-box; }
+.note .nb { display: flex; gap: 6px; }
+.note .nb .btn { flex: 1; padding: 7px 6px; font-size: 14px; }
+.note small { color: var(--muted); font-size: 12px; }
+.note .nerr { color: #c42b2b; }
+.rnotes { display: grid; gap: 2px; margin: 4px 0 6px; }
+.rnotes button { text-align: left; border: 0; background: none; color: var(--fg); font: inherit; font-size: 13px; padding: 3px 0; cursor: pointer; }
+.rnotes button::before { content: "✎ "; color: var(--warn); }
+.rnotes b { color: var(--warn); }
+.chips button .pn { font-style: normal; font-size: 10px; margin-left: 2px; }
+#addr .note { margin-top: 8px; }
 .chips button.hl { outline: 3px solid var(--fg); outline-offset: 1px; }
 .addr .acts { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-top: 10px; }
 .btn { border: 1px solid var(--line); background: var(--soft); border-radius: 7px; padding: 7px 10px; font-weight: 600; font-size: 14px; text-align: center; }
@@ -831,13 +847,13 @@ function detailHtml(s, n) {
     const odd = vis.filter(i => S.data.pts[i][3] % 2), even = vis.filter(i => !(S.data.pts[i][3] % 2));
     const chip = i => {
       const q = S.data.pts[i], v = DM.get(akey(i)) || 0;
-      return `<button data-i="${i}" class="${i === S.flash ? "hl " : ""}${v === 1 ? "d1" : v === 2 ? "d2" : ""}" aria-pressed="${v === 1}" title="${q[3]}${q[4] ? " " + esc(q[4]) : ""} : ${STLAB[v]}" style="${v === 1 ? "background:" + col : ""}">${q[3]}${q[4] ? " " + esc(q[4]) : ""}</button>`;
+      return `<button data-i="${i}" class="${i === S.flash ? "hl " : ""}${v === 1 ? "d1" : v === 2 ? "d2" : ""}" aria-pressed="${v === 1}" title="${q[3]}${q[4] ? " " + esc(q[4]) : ""} : ${STLAB[v]}" style="${v === 1 ? "background:" + col : ""}">${q[3]}${q[4] ? " " + esc(q[4]) : ""}${v === 2 && (noteOf(i) || noteBrut(i)) ? '<i class="pn">✎</i>' : ""}</button>`;
     };
     const sel = vis.includes(S.flash)
-      ? (() => { const q = S.data.pts[S.flash], v = DM.get(akey(S.flash)) || 0; return `<div class="selact"><span class="st">${esc(String(q[3]) + (q[4] ? " " + q[4] : ""))} : <b>${STLAB[v]}</b></span><button class="btn seemap" data-v="${r.v}" type="button">Voir sur le plan</button></div>`; })()
+      ? (() => { const q = S.data.pts[S.flash], v = DM.get(akey(S.flash)) || 0; return `<div class="selact"><span class="st">${esc(String(q[3]) + (q[4] ? " " + q[4] : ""))} : <b>${STLAB[v]}</b></span><button class="btn seemap" data-v="${r.v}" type="button">Voir sur le plan</button>${v === 2 ? noteHtml(S.flash) : ""}</div>`; })()
       : `<button class="linkbtn seemap" data-v="${r.v}" type="button">Voir la rue sur le plan</button>`;
     const chips = even.length && odd.length ? odd.map(chip).join("") + '<span class="sep"></span>' + even.map(chip).join("") : vis.map(chip).join("");
-    rows += `<li class="ck${all ? " done" : ""}"><button class="box" data-v="${r.v}" aria-pressed="${all ? "true" : d ? "mixed" : "false"}" aria-label="Rue faite" style="${all ? "background:" + col : ""}">${all ? "✓" : ""}</button><div class="rn" data-v="${r.v}"><div class="r"><span class="o" style="background:${col}">${k + 1}</span>${esc(r.name)}</div><div class="n">${esc(r.detail)}</div>${open ? `<div class="chips">${chips}</div>${sel}` : ""}</div><span class="c">${d}/${r.n}${nr ? ` <i>${nr}</i>` : ""}</span></li>`;
+    rows += `<li class="ck${all ? " done" : ""}"><button class="box" data-v="${r.v}" aria-pressed="${all ? "true" : d ? "mixed" : "false"}" aria-label="Rue faite" style="${all ? "background:" + col : ""}">${all ? "✓" : ""}</button><div class="rn" data-v="${r.v}"><div class="r"><span class="o" style="background:${col}">${k + 1}</span>${esc(r.name)}</div><div class="n">${esc(r.detail)}</div>${open ? `<div class="chips">${chips}</div>${sel}${notesRue(ids)}` : ""}</div><span class="c">${d}/${r.n}${nr ? ` <i>${nr}</i>` : ""}</span></li>`;
   });
   if (!shown) rows = `<li class="empty">Aucune adresse ${F === "todo" ? "à faire" : F === "rep" ? "à repasser" : "faite"} dans cette tournée.</li>`;
   const rues = n
@@ -854,7 +870,6 @@ function detailHtml(s, n) {
     <label>Nom<input id="dName" value="${esc(s.name)}" maxlength="20"></label>
     <div class="colors" role="group" aria-label="Couleur">${colors}</div>
     <div class="pdfrow2"${DRIVE[`tplan-${S.communeId}-${s.c}`] ? "" : " hidden"}><a class="btn pdfbtn" id="dPdf" target="_blank" rel="noopener" href="${driveUrl(`tplan-${S.communeId}-${s.c}`)}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9V2h12v7"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></svg>Plan de la tournée A4</a><a class="btn pdfbtn" id="dCarnet" target="_blank" rel="noopener" href="${driveUrl(`carnet-${S.communeId}-${s.c}`)}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9V2h12v7"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></svg>Carnet à plier A4</a></div>
-    <div class="tlink">Lien de la tournée, pour un SMS ou un mail : <a href="${esc(tourUrl(s))}" target="_blank" rel="noopener">ouvrir</a> · <button class="linkbtn" id="dLink" type="button">copier le lien</button></div>
     ${rues}${del}</div>`;
 }
 function bindDetail() {
@@ -988,7 +1003,7 @@ function renderHint() {
     const vst = stOf(i);
     const ck = cur ? `<div class="ckrow"><button class="btn${vst === 1 ? "" : " primary"}" id="aCk1">${vst === 1 ? "Annuler « fait »" : "Fait"}</button><button class="btn" id="aCk2">${vst === 2 ? "Annuler" : "À repasser"}</button><button class="btn" id="aSee">Voir dans la liste</button></div>` : "";
     a.innerHTML = `<div class="head"><div><div class="num">${esc(addrLabel(i))}${vst === 1 ? " ✓" : vst === 2 ? " ↻" : ""}</div><div class="cur">${cur ? "Tournée " + esc(cur.name) : "Sans tournée"}</div></div><button class="x" id="aClose" aria-label="Fermer">×</button></div>
-      ${ck}${S.readonly ? "" : verb ? `<div class="acts">
+      ${ck}${cur && vst === 2 ? noteHtml(i) : ""}${S.readonly ? "" : verb ? `<div class="acts">
         <button class="btn primary" data-a="one">${S.erase ? "Retirer ce numéro" : "Ce numéro"}</button>
         <button class="btn" data-a="street">Toute la rue</button>
         <button class="btn" data-a="side">Côté ${par} de la rue</button>
@@ -1388,7 +1403,7 @@ function syncStatus() {
   el.textContent = base + (SYNC.ok === false ? " · hors ligne, coches gardées" : SYNC.q.length ? " · envoi des coches…" : " · coches partagées");
 }
 function rerenderKeep() {
-  if (S.view !== "plan") return;
+  if (S.view !== "plan" || noteEnCours()) return;
   const u = document.querySelector(".rues ul"), t = u ? u.scrollTop : 0; renderPanel(); const u2 = document.querySelector(".rues ul"); if (u2) u2.scrollTop = t; renderHint();
 }
 async function syncPull() {
@@ -1409,6 +1424,7 @@ async function syncPull() {
     SYNC.ok = true;
   } catch (e) { SYNC.ok = false; }
   syncStatus();
+  notesPull(c);
 }
 async function syncPush() {
   if (!SYNC.url || SYNC.busy || !SYNC.q.length) return;
@@ -1443,12 +1459,170 @@ function syncLive(c) {
     const on = () => { clearTimeout(SYNC.t); SYNC.t = setTimeout(() => { if (!SYNC.busy && !SYNC.q.length) syncPull(); }, 400); };
     SYNC.es.addEventListener("put", on); SYNC.es.addEventListener("patch", on);
     SYNC.es.onerror = () => { SYNC.ok = false; syncStatus(); };
+    noteLive(c);
   } catch (e) { SYNC.es = null; }
 }
 if (SYNC.url) {
   setInterval(() => { if (!document.hidden) { SYNC.q.length ? syncPush() : syncPull(); } }, 30000);
   document.addEventListener("visibilitychange", () => { if (!document.hidden) syncPull(); });
   window.addEventListener("online", () => { SYNC.q.length ? syncPush() : syncPull(); });
+}
+/* ---------- Notes sur les adresses à repasser ----------
+   Une note courte (40 caractères, sans nom) sur une adresse « à repasser », partagée avec l'équipe.
+   Chiffrée sur le téléphone avec le code de l'amicale (le même que l'appli) avant d'aller dans la base :
+   sans le code, la base ne contient que du charabia. Base : notes/{commune}/k{voie}:{numéro}:{suffixe} = "iv.chiffré".
+   Le code est lu dans la mémoire de l'appli (même adresse, clé amicale-code), sinon demandé une fois.
+   Une note n'est jamais effacée toute seule : seulement avec « Effacer », ou à la remise à zéro de fin de campagne.
+   Elle ne s'affiche que si l'adresse est « à repasser ». */
+const NOTE_SEL = "Calendrier Gerzat, notes V1";
+const NOTE_VERIF = "yhSBxwst+R5Xc/Zv.ckfamoKd1d3HnF/CZ6xSniNqGtSQgbU1";
+const NOTE_MAX = 40;
+const NOTES = { cle: null, pret: false, brut: {}, txt: {}, q: [], edit: -1, demande: false, refus: false, es: null, esC: null };
+try { NOTES.q = JSON.parse(localStorage.getItem("cg-nq") || "[]"); } catch (e) { NOTES.q = []; }
+for (const c of ["gerzat", "aulnat", "malintrat"]) { try { NOTES.brut[c] = JSON.parse(localStorage.getItem("cg-notes-" + c) || "{}"); } catch (e) { NOTES.brut[c] = {}; } }
+const n64 = u => btoa(String.fromCharCode(...u));
+const u64 = s => Uint8Array.from(atob(s), ch => ch.charCodeAt(0));
+async function noteCle(code) {
+  const base = await crypto.subtle.importKey("raw", new TextEncoder().encode(code), "PBKDF2", false, ["deriveKey"]);
+  const cle = await crypto.subtle.deriveKey({ name: "PBKDF2", salt: new TextEncoder().encode(NOTE_SEL), iterations: 200000, hash: "SHA-256" },
+    base, { name: "AES-GCM", length: 256 }, false, ["encrypt", "decrypt"]);
+  try { if (await noteDec(cle, NOTE_VERIF) !== "notes-ok") return null; } catch (e) { return null; }
+  return cle;
+}
+async function noteDec(cle, s) {
+  const [iv, ct] = String(s).split(".");
+  return new TextDecoder().decode(await crypto.subtle.decrypt({ name: "AES-GCM", iv: u64(iv) }, cle, u64(ct)));
+}
+async function noteEnc(cle, t) {
+  const iv = crypto.getRandomValues(new Uint8Array(12));
+  return n64(iv) + "." + n64(new Uint8Array(await crypto.subtle.encrypt({ name: "AES-GCM", iv }, cle, new TextEncoder().encode(t))));
+}
+function noteOf(i) { const m = NOTES.txt[S.communeId]; return m ? m[akey(i)] || "" : ""; }
+function noteBrut(i) { const m = NOTES.brut[S.communeId]; return !!(m && m[akey(i)]); }
+function noteEnCours() { const a = document.activeElement; return !!(a && a.classList && a.classList.contains("noteIn")); }
+function noteGarder(c) { try { localStorage.setItem("cg-notes-" + c, JSON.stringify(NOTES.brut[c] || {})); } catch (e) {} }
+async function noteLire(c) {
+  const out = {};
+  if (NOTES.cle) for (const k in NOTES.brut[c] || {}) { try { out[k] = await noteDec(NOTES.cle, NOTES.brut[c][k]); } catch (e) {} }
+  NOTES.txt[c] = out;
+}
+function noteRafraichir() {
+  if (S.view !== "plan" || noteEnCours()) return;
+  const u = document.querySelector(".rues ul"), t = u ? u.scrollTop : 0;
+  renderPanel(); const u2 = document.querySelector(".rues ul"); if (u2) u2.scrollTop = t;
+  if (S.selected >= 0) renderHint();
+  const f = document.querySelector(".noteIn"); if (f) { f.focus(); const v = f.value; f.value = ""; f.value = v; }
+}
+async function noteDemarrer() {
+  if (!SYNC.url || !window.crypto || !crypto.subtle) return;
+  let code = null; try { code = localStorage.getItem("amicale-code"); } catch (e) {}
+  if (code) NOTES.cle = await noteCle(code).catch(() => null);
+  NOTES.pret = true;
+  for (const c in NOTES.brut) await noteLire(c);
+  noteRafraichir();
+}
+async function notesPull(c) {
+  if (!SYNC.url || NOTES.busy) return;
+  try {
+    const r = await fetch(SYNC.url + "/notes/" + c + ".json", { cache: "no-store" });
+    if (!r.ok) { if (r.status === 401 || r.status === 403) NOTES.refus = true; return; }
+    const j = (await r.json()) || {}, m = {};
+    for (const k in j) if (typeof j[k] === "string") m[k.replace(/^k/, "")] = j[k];
+    for (const op of NOTES.q) if (op.c === c) { op.v ? m[op.k] = op.v : delete m[op.k]; }
+    const avant = JSON.stringify(NOTES.brut[c] || {});
+    NOTES.brut[c] = m; NOTES.refus = false;
+    if (JSON.stringify(m) !== avant) { noteGarder(c); await noteLire(c); if (c === S.communeId) noteRafraichir(); }
+  } catch (e) {}
+}
+async function notesPush() {
+  if (!SYNC.url || NOTES.busy || !NOTES.q.length) return;
+  NOTES.busy = true;
+  const op = NOTES.q[0];
+  try {
+    const r = await fetch(SYNC.url + "/notes/" + op.c + ".json", { method: "PATCH", body: JSON.stringify({ ["k" + op.k]: op.v || null }) });
+    if (r.status === 401 || r.status === 403) { NOTES.refus = true; NOTES.q.shift(); toast("Les notes ne sont pas encore activées. La note reste sur ce téléphone."); }
+    else if (!r.ok) throw new Error(r.status);
+    else NOTES.q.shift();
+    try { localStorage.setItem("cg-nq", JSON.stringify(NOTES.q)); } catch (e) {}
+  } catch (e) { NOTES.busy = false; setTimeout(notesPush, 15000); return; }
+  NOTES.busy = false;
+  if (NOTES.q.length) notesPush();
+}
+async function noteEcrire(i, texte) {
+  const c = S.communeId, k = akey(i), t = texte.trim().slice(0, NOTE_MAX);
+  const v = t ? await noteEnc(NOTES.cle, t) : null;
+  NOTES.brut[c] = NOTES.brut[c] || {}; NOTES.txt[c] = NOTES.txt[c] || {};
+  if (v) { NOTES.brut[c][k] = v; NOTES.txt[c][k] = t; } else { delete NOTES.brut[c][k]; delete NOTES.txt[c][k]; }
+  noteGarder(c);
+  NOTES.q = NOTES.q.filter(op => !(op.c === c && op.k === k)); NOTES.q.push({ c, k, v });
+  try { localStorage.setItem("cg-nq", JSON.stringify(NOTES.q)); } catch (e) {}
+  notesPush();
+}
+function noteLive(c) {
+  if (!SYNC.url || !window.EventSource || NOTES.esC === c) return;
+  if (NOTES.es) NOTES.es.close();
+  NOTES.esC = c;
+  try {
+    NOTES.es = new EventSource(SYNC.url + "/notes/" + c + ".json");
+    const on = () => { clearTimeout(NOTES.t); NOTES.t = setTimeout(() => { if (!NOTES.busy && !NOTES.q.length) notesPull(c); }, 400); };
+    NOTES.es.addEventListener("put", on); NOTES.es.addEventListener("patch", on);
+  } catch (e) { NOTES.es = null; }
+}
+/* Ce qui s'affiche : sous une adresse « à repasser » (liste et fenêtre du plan) */
+function noteHtml(i) {
+  if (!SYNC.url || !NOTES.pret) return "";
+  const t = noteOf(i), cachee = !t && noteBrut(i) && !NOTES.cle;
+  if (NOTES.edit === i && !NOTES.cle) return `<div class="note edit"><label>Code de l'amicale, le même que pour l'appli<input class="noteIn" id="noteCode" type="password" autocomplete="off"></label>
+    <div class="nb"><button class="btn primary" data-note="code" data-i="${i}" type="button">Valider</button><button class="btn" data-note="annuler" type="button">Annuler</button></div>
+    ${NOTES.demande ? '<small class="nerr">Code incorrect.</small>' : "<small>Demandé une seule fois sur ce téléphone.</small>"}</div>`;
+  if (NOTES.edit === i) return `<div class="note edit"><input class="noteIn" id="noteIn" maxlength="${NOTE_MAX}" value="${esc(t)}" placeholder="Ex. 2e étage gauche, repasser le soir" autocomplete="off">
+    <div class="nb"><button class="btn primary" data-note="ok" data-i="${i}" type="button">Enregistrer</button>${t ? `<button class="btn" data-note="effacer" data-i="${i}" type="button">Effacer</button>` : ""}<button class="btn" data-note="annuler" type="button">Annuler</button></div>
+    <small>${NOTE_MAX} caractères au plus. Pas de nom. Visible par l'équipe.</small></div>`;
+  if (t) return `<div class="note"><span class="nt">✎ ${esc(t)}</span><button class="linkbtn" data-note="edit" data-i="${i}" type="button">Modifier</button></div>`;
+  if (cachee) return `<div class="note"><span class="nt">✎ Note de l'équipe</span><button class="linkbtn" data-note="edit" data-i="${i}" type="button">Lire</button></div>`;
+  return `<div class="note"><button class="linkbtn" data-note="edit" data-i="${i}" type="button">+ Ajouter une note</button></div>`;
+}
+/* Sous une rue ouverte : les notes des adresses à repasser de cette rue */
+function notesRue(ids) {
+  if (!SYNC.url || !NOTES.pret) return "";
+  const DM = doneMap(), l = ids.filter(i => DM.get(akey(i)) === 2 && (noteOf(i) || noteBrut(i)) && NOTES.edit !== i && i !== S.flash);
+  if (!l.length) return "";
+  return `<div class="rnotes">${l.map(i => { const q = S.data.pts[i], t = noteOf(i);
+    return `<button type="button" data-note="edit" data-i="${i}"><b>${q[3]}${q[4] ? " " + esc(q[4]) : ""}</b> ${t ? esc(t) : "note de l'équipe (code)"}</button>`; }).join("")}</div>`;
+}
+/* Les boutons des notes : interceptés avant le reste (sinon toucher la note ouvrirait ou fermerait la rue) */
+document.addEventListener("click", async e => {
+  const zone = e.target.closest && e.target.closest(".note, .rnotes");
+  if (!zone) return;
+  e.stopPropagation();
+  const b = e.target.closest("[data-note]"); if (!b) return;
+  const act = b.dataset.note, i = +b.dataset.i;
+  if (act === "edit") { NOTES.edit = i; NOTES.demande = false; if (S.flash !== i) { S.flash = i; S.expand.add(S.data.pts[i][2]); } }
+  else if (act === "annuler") NOTES.edit = -1;
+  else if (act === "code") {
+    const f = $("noteCode"), code = f ? f.value.trim() : "";
+    if (!code) return;
+    b.disabled = true; b.textContent = "Vérification…";
+    const cle = await noteCle(code).catch(() => null);
+    if (!cle) { NOTES.demande = true; }
+    else { NOTES.cle = cle; NOTES.demande = false; try { localStorage.setItem("amicale-code", code); } catch (er) {} for (const c in NOTES.brut) await noteLire(c); if (noteOf(i)) NOTES.edit = -1; }
+  }
+  else if (act === "ok" || act === "effacer") {
+    const f = $("noteIn"), t = act === "ok" && f ? f.value : "";
+    NOTES.edit = -1; await noteEcrire(i, t); toast(addrLabel(i) + (t.trim() ? " : note enregistrée" : " : note effacée"));
+  }
+  document.activeElement && document.activeElement.blur && document.activeElement.blur();
+  noteRafraichir();
+}, true);
+document.addEventListener("keydown", e => {
+  if (e.key !== "Enter" || !e.target.classList || !e.target.classList.contains("noteIn")) return;
+  e.preventDefault();
+  const b = e.target.closest(".note").querySelector('[data-note="ok"], [data-note="code"]'); if (b) b.click();
+}, true);
+if (SYNC.url) {
+  setInterval(() => { if (!document.hidden && NOTES.q.length) notesPush(); }, 30000);
+  window.addEventListener("online", () => { if (NOTES.q.length) notesPush(); });
+  noteDemarrer();
 }
 function saveDone() {
   syncDiff();
