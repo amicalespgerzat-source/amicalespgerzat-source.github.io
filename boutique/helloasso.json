@@ -1,0 +1,73 @@
+[
+ {
+  "titre": "Boutique Amicale SP Gerzat",
+  "lien": "https://www.helloasso.com/associations/amicale-des-sapeurs-pompiers-de-gerzat/boutiques/boutique-amicale-sp-gerzat",
+  "etat": "Private",
+  "debut": null,
+  "fin": null,
+  "description": "Bienvenue sur la boutique de l'Amicale des Sapeurs-Pompiers de Gerzat. Sac à dos floqué, gourde, mug gravé, Memento SP et Rhino Evac : les quantités sont limitées, premiers arrivés, premiers servis.",
+  "photo": "https://cdn.helloasso.com/img/photos/shops/cropped-image-054bb9924b64441cba7b0e8bf203413d.jpeg",
+  "articles": [
+   {
+    "nom": "Sac à dos Nike",
+    "description": "Sac à dos Nike noir floqué au logo de la caserne de Gerzat. Bande réfléchissante, poche latérale zippée. 1 seul exemplaire.",
+    "prix": 20.0,
+    "prix_mini": null,
+    "photo": "https://cdn.helloasso.com/img/photos/items/shops/cropped-image-b1ff42822c7f4cff8d7ce01ff0228c85.jpeg",
+    "debut_vente": null,
+    "fin_vente": null,
+    "max_par_personne": null,
+    "questions": [],
+    "options": []
+   },
+   {
+    "nom": "Gourde uhlsport",
+    "description": "Gourde de sport uhlsport blanche avec bouchon pipette. Pratique pour le sport et les manœuvres.",
+    "prix": 4.0,
+    "prix_mini": null,
+    "photo": "https://cdn.helloasso.com/img/photos/items/shops/cropped-image-db3f8cdbd28a47ec981508ff5110f378.jpeg",
+    "debut_vente": null,
+    "fin_vente": null,
+    "max_par_personne": null,
+    "questions": [],
+    "options": []
+   },
+   {
+    "nom": "Mug inox Sapeurs-Pompiers Gerzat",
+    "description": "Mug en inox gravé du logo Sapeurs-Pompiers Gerzat, avec anse mousqueton rouge. Idéal en caserne ou en sortie.",
+    "prix": 5.0,
+    "prix_mini": null,
+    "photo": "https://cdn.helloasso.com/img/photos/items/shops/cropped-image-926cc6df5a814d4a95bb4026ef12a741.jpeg",
+    "debut_vente": null,
+    "fin_vente": null,
+    "max_par_personne": null,
+    "questions": [],
+    "options": []
+   },
+   {
+    "nom": "Memento SP 2023",
+    "description": "Memento SP 2023 (réédition 2022), « Comprendre pour mieux combattre ». Format carnet à spirale : INC, INT, TAC, COP, MAT, SUP.",
+    "prix": 15.0,
+    "prix_mini": null,
+    "photo": "https://cdn.helloasso.com/img/photos/items/shops/cropped-image-d704c50c56494fb1af5e62a873bbce3e.jpeg",
+    "debut_vente": null,
+    "fin_vente": null,
+    "max_par_personne": null,
+    "questions": [],
+    "options": []
+   },
+   {
+    "nom": "Rhino Evac Techviard",
+    "description": "Sangle d'évacuation Rhino Evac de Techviard, jaune fluo avec bandes réfléchissantes, livrée avec son mousqueton à vis.",
+    "prix": 30.0,
+    "prix_mini": null,
+    "photo": "https://cdn.helloasso.com/img/photos/items/shops/cropped-image-7d6c6fe5e7d6420bb66844ddc1537660.jpeg",
+    "debut_vente": null,
+    "fin_vente": null,
+    "max_par_personne": null,
+    "questions": [],
+    "options": []
+   }
+  ]
+ }
+]
