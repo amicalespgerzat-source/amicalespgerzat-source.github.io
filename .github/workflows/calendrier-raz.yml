@@ -1,12 +1,12 @@
 # Calendrier des tournées : remise à zéro de fin de campagne (demande de Thomas, 02/12/2026)
-# Le 1er mars vers 7 h 40 (heure de Paris) : garde le bilan dans calendrier/bilans/, puis efface
+# Le 1er octobre vers 7 h 40 (heure de Paris) : garde le bilan dans calendrier/bilans/, puis efface
 # les coches et les notes dans Firebase. Les rappels gardés pour l'an prochain ne sont jamais touchés.
 # À la main (Run workflow) : bilan seulement, sauf si on tape EFFACER dans la case.
 name: Calendrier, remise à zéro
 
 on:
   schedule:
-    - cron: "41 6 1 3 *"
+    - cron: "41 5 1 10 *"
   workflow_dispatch:
     inputs:
       confirmer:
