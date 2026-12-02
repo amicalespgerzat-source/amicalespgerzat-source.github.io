@@ -1478,7 +1478,7 @@ if (SYNC.url) {
   window.addEventListener("online", () => { SYNC.q.length ? syncPush() : syncPull(); });
 }
 /* ---------- Notes et rappels sur les adresses ----------
-   Note : texte court (40 caractères, noms permis) sur une adresse cochée (fait ou à repasser), partagé avec l'équipe.
+   Note : texte court (100 caractères, noms permis) sur une adresse cochée (fait ou à repasser), partagé avec l'équipe.
      Base : notes/{commune}/k{voie}:{numéro}:{suffixe} = "iv.chiffré". Effacée à la fin de la campagne (nœud « notes »).
    Rappel : une note gardée pour l'an prochain (case « Garder pour l'an prochain »).
      Base : rappels/{commune}/k... = "iv.chiffré" de {"t": texte, "d": "AAAA-MM-JJ"} (date où on l'a gardé).
@@ -1489,8 +1489,8 @@ if (SYNC.url) {
    contient que du charabia. Le code est lu dans la mémoire de l'appli (même adresse, clé amicale-code), sinon
    demandé une fois. */
 const NOTE_SEL = "Calendrier Gerzat, notes V1";
-const NOTE_VERIF = "HtNldvjmfuGucYNk.zQFBbqQijrcAo/VVHfUT6IYR4jOxuMvY";
-const NOTE_MAX = 40;
+const NOTE_VERIF = "H3xVmrapDRXPTfg0.Azrcc1tLm5UU8Vnszh+LtUp1/9BMf5Zw";
+const NOTE_MAX = 100;
 const RAP_MOIS = 16;
 const NOTE_PREDEF = ["Ne souhaite pas de calendrier"];
 const NOTES = { cle: null, pret: false, brut: {}, txt: {}, q: [], edit: -1, demande: false, refus: false, es: null, esC: null };
@@ -1586,7 +1586,7 @@ async function notesPush() {
   const op = NOTES.q[0];
   try {
     const r = await fetch(SYNC.url + "/" + (op.n || "notes") + "/" + op.c + ".json", { method: "PATCH", body: JSON.stringify({ ["k" + op.k]: op.v || null }) });
-    if (r.status === 401 || r.status === 403) { NOTES.refus = true; NOTES.q.shift(); toast("Cette fonction n'est pas encore activée. La note reste sur ce téléphone."); }
+    if (r.status === 401 || r.status === 403 || r.status === 400) { NOTES.refus = true; NOTES.q.shift(); toast("La base a refusé cette note (règles Firebase pas à jour ?). Elle reste sur ce téléphone."); }
     else if (!r.ok) throw new Error(r.status);
     else NOTES.q.shift();
     qGarder();
