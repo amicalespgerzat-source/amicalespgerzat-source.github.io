@@ -1,0 +1,40 @@
+# Boutique HelloAsso de l'amicale
+# Lance .github/boutique_ha.py à la main (Run workflow) ou quand le script change.
+# Écrit boutique/helloasso.json (infos publiques des articles), pour remplir l'onglet Boutique du Sheets.
+# Secrets du dépôt : HELLOASSO_ID et HELLOASSO_SECRET.
+name: Boutique HelloAsso
+
+on:
+  push:
+    branches: [main]
+    paths: [.github/boutique_ha.py]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: amicale
+  cancel-in-progress: false
+
+jobs:
+  boutique:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Lire la boutique sur HelloAsso
+        env:
+          HELLOASSO_ID: ${{ secrets.HELLOASSO_ID }}
+          HELLOASSO_SECRET: ${{ secrets.HELLOASSO_SECRET }}
+        run: python3 .github/boutique_ha.py
+
+      - name: Enregistrer
+        run: |
+          git add boutique/helloasso.json 2>/dev/null || true
+          if git diff --cached --quiet; then exit 0; fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "Boutique HelloAsso relue"
+          git pull --rebase
+          git push
