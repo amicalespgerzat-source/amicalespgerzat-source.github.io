@@ -1,0 +1,40 @@
+# Calendrier des tournées : bilan PDF envoyé par mail (demande de Thomas, 02/12/2026)
+# Le 31 janvier vers 7 h 40 (heure de Paris), ou à la main (Run workflow) pour un bilan à tout moment.
+# Fait le même PDF que le bouton « Bilan PDF » du suivi et l'envoie par mail.
+# Secrets du dépôt : MAIL_EXPEDITEUR, MAIL_MOT_DE_PASSE (mot de passe d'application Google), MAIL_DESTINATAIRE.
+# Ne change rien dans la base ni dans le dépôt.
+name: Calendrier, bilan par mail
+
+on:
+  schedule:
+    - cron: "41 6 31 1 *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  bilan:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Navigateur sans écran
+        run: |
+          pip install --quiet playwright
+          python3 -m playwright install --with-deps chromium
+
+      - name: Faire le bilan PDF et l'envoyer
+        env:
+          MAIL_EXPEDITEUR: ${{ secrets.MAIL_EXPEDITEUR }}
+          MAIL_MOT_DE_PASSE: ${{ secrets.MAIL_MOT_DE_PASSE }}
+          MAIL_DESTINATAIRE: ${{ secrets.MAIL_DESTINATAIRE }}
+        run: python3 .github/calendrier_mail.py
+
+      - name: Garder le PDF dans les fichiers de la tâche
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: bilan-calendriers
+          path: bilan/
+          retention-days: 90
