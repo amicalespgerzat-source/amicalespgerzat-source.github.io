@@ -1,9 +1,9 @@
 # Amicale des Sapeurs-Pompiers de Gerzat
-# Lancé par GitHub (.github/workflows/boutique.yml), à la main (Run workflow).
+# Lancé par GitHub (.github/workflows/boutique.yml), toutes les heures en journée ou à la main.
 # Lit les boutiques HelloAsso de l'amicale (API, secrets HELLOASSO_ID et HELLOASSO_SECRET)
 # et écrit leurs articles dans boutique/helloasso.json : seulement ce qui est déjà public
-# sur HelloAsso (nom, description, prix, photo, lien, dates). Sert à remplir l'onglet
-# « Boutique » du Google Sheets « Gestion affichage ». L'appli ne lit pas ce fichier.
+# sur HelloAsso (nom, description, prix, photo, lien, dates). L'appli lit ce fichier (page Boutique)
+# et le complète avec l'onglet « Boutique » du Google Sheets « Gestion affichage ».
 import json, os, pathlib, sys, urllib.error, urllib.parse, urllib.request
 
 API = "https://api.helloasso.com"
@@ -71,5 +71,8 @@ for f in formulaires:
     print(sortie[-1]["titre"], ":", len(sortie[-1]["articles"]), "article(s)")
 
 pathlib.Path("boutique").mkdir(exist_ok=True)
+if not formulaires and pathlib.Path("boutique/helloasso.json").exists():
+    print("Aucune boutique lue : fichier gardé tel quel.")
+    sys.exit(0)
 pathlib.Path("boutique/helloasso.json").write_text(json.dumps(sortie, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
 print(len(sortie), "boutique(s) HelloAsso.")
