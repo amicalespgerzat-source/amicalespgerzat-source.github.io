@@ -144,7 +144,6 @@ canvas#map.pan { cursor: grab; }
 .note .nerr { color: #c42b2b; }
 .rnotes { display: grid; gap: 2px; margin: 4px 0 6px; }
 .rnotes button { text-align: left; border: 0; background: none; color: var(--fg); font: inherit; font-size: 13px; padding: 3px 0; cursor: pointer; }
-.rnotes button::before { content: "✎ "; color: var(--warn); }
 .rnotes b { color: var(--warn); }
 .chips button .pn { font-style: normal; font-size: 10px; margin-left: 2px; }
 #addr .note { margin-top: 8px; }
@@ -1489,7 +1488,7 @@ if (SYNC.url) {
    contient que du charabia. Le code est lu dans la mémoire de l'appli (même adresse, clé amicale-code), sinon
    demandé une fois. */
 const NOTE_SEL = "Calendrier Gerzat, notes V1";
-const NOTE_VERIF = "wQr+7xlBRn5I1XCQ.1S1L03YhfRNqUfT4BlvSYd0A+Ep/Lrg0";
+const NOTE_VERIF = "5upTdC2oj0cXTUgm.ORRdznxEtvGcjAqKYzXqiD0FZ7UF5NAl";
 const NOTE_MAX = 100;
 const RAP_MOIS = 16;
 const NOTE_PREDEF = ["Ne souhaite pas de calendrier"];
@@ -1672,7 +1671,7 @@ function notesRue(ids) {
   if (!l.length) return "";
   return `<div class="rnotes">${l.map(i => {
     const q = S.data.pts[i], num = `<b>${q[3]}${q[4] ? " " + esc(q[4]) : ""}</b>`, ra = rapVisible(i), t = DM.get(akey(i)) ? noteOf(i) : "";
-    const txt = t ? "✎ " + esc(t) : ra ? "📌 " + esc(ra.t) + (rapCetteAnnee(ra) ? "" : " (an dernier)") : NOTES.cle ? "" : "note de l'équipe (code)";
+    const txt = t ? "✎ " + esc(t) : ra ? "📌 " + esc(ra.t) + (rapCetteAnnee(ra) ? "" : " (an dernier)") : NOTES.cle ? "" : "✎ note de l'équipe (code)";
     return `<button type="button" data-note="edit" data-i="${i}">${num} ${txt}</button>`; }).join("")}</div>`;
 }
 // Dans le bandeau « Prochaine adresse » : le rappel, avant de sonner
