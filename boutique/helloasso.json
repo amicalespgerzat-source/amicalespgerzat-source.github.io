@@ -67,6 +67,18 @@
     "max_par_personne": null,
     "questions": [],
     "options": []
+   },
+   {
+    "nom": "Écusson CS Gerzat",
+    "description": "Écusson brodé rond du CS Gerzat : sanglier rouge, croix de Malte, inscription Sapeurs-Pompiers Gerzat 63. À coudre.",
+    "prix": 5.0,
+    "prix_mini": null,
+    "photo": "https://cdn.helloasso.com/img/photos/items/shops/cropped-image-d55a99aefa684c17b4d1ce36d35c0dbb.jpeg",
+    "debut_vente": null,
+    "fin_vente": null,
+    "max_par_personne": null,
+    "questions": [],
+    "options": []
    }
   ]
  }
