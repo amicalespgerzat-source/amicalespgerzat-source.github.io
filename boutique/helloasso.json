@@ -79,6 +79,112 @@
     "max_par_personne": null,
     "questions": [],
     "options": []
+   },
+   {
+    "nom": "T-shirt homme Amicaliste",
+    "description": "RÉSERVE AMICALISTE \n1 seul T-shirt PEC par l'amicale par commande, si vous en voulez plusieurs cliquez sur le lien payant.\nTee-shirt respirant technique 100% mesh polyester, 140 g/m². \nPersonnalisation à l'étape suivante",
+    "prix": 0.0,
+    "prix_mini": null,
+    "photo": "https://cdn.helloasso.com/img/photos/items/shops/cropped-image-5810252bcbff4e10ab1280a238e78176.jpeg",
+    "debut_vente": null,
+    "fin_vente": null,
+    "max_par_personne": 1,
+    "questions": [
+     {
+      "question": "Taille t-shirt homme",
+      "type": "ChoiceList",
+      "choix": [
+       "M",
+       "L",
+       "XL"
+      ]
+     },
+     {
+      "question": "Initiale manche 4 LETTRE MAX",
+      "type": "TextInput",
+      "choix": []
+     }
+    ],
+    "options": []
+   },
+   {
+    "nom": "T-shirt femme Amicaliste",
+    "description": "RÉSERVE AMICALISTE \n1 seul T-shirt PEC par l'amicale par commande, si vous en voulez plusieurs cliquez sur le lien payant.\nTee-shirt respirant technique 100% mesh polyester, 140 g/m². \nPersonnalisation à l'étape suivante",
+    "prix": 0.0,
+    "prix_mini": null,
+    "photo": "https://cdn.helloasso.com/img/photos/items/shops/cropped-image-5810252bcbff4e10ab1280a238e78176.jpeg",
+    "debut_vente": null,
+    "fin_vente": null,
+    "max_par_personne": 1,
+    "questions": [
+     {
+      "question": "Taille t-shirt femme",
+      "type": "ChoiceList",
+      "choix": [
+       "S",
+       "M"
+      ]
+     },
+     {
+      "question": "Initiale manche 4 LETTRE MAX",
+      "type": "TextInput",
+      "choix": []
+     }
+    ],
+    "options": []
+   },
+   {
+    "nom": "T-shirt homme",
+    "description": "Tee-shirt respirant technique 100% mesh polyester, 140 g/m². \nPersonnalisation à l'étape suivante",
+    "prix": 13.0,
+    "prix_mini": null,
+    "photo": "https://cdn.helloasso.com/img/photos/items/shops/cropped-image-5810252bcbff4e10ab1280a238e78176.jpeg",
+    "debut_vente": null,
+    "fin_vente": null,
+    "max_par_personne": null,
+    "questions": [
+     {
+      "question": "Taille t-shirt homme",
+      "type": "ChoiceList",
+      "choix": [
+       "M",
+       "L",
+       "XL"
+      ]
+     },
+     {
+      "question": "Initiale manche 4 LETTRE MAX",
+      "type": "TextInput",
+      "choix": []
+     }
+    ],
+    "options": []
+   },
+   {
+    "nom": "T-shirt Femme",
+    "description": "Tee-shirt respirant technique 100% mesh polyester, 140 g/m². \nPersonnalisation à l'étape suivante",
+    "prix": 13.0,
+    "prix_mini": null,
+    "photo": "https://cdn.helloasso.com/img/photos/items/shops/cropped-image-5810252bcbff4e10ab1280a238e78176.jpeg",
+    "debut_vente": null,
+    "fin_vente": null,
+    "max_par_personne": null,
+    "questions": [
+     {
+      "question": "Taille t-shirt femme",
+      "type": "ChoiceList",
+      "choix": [
+       "S",
+       "M"
+      ]
+     },
+     {
+      "question": "Initiale manche 4 LETTRE MAX",
+      "type": "TextInput",
+      "choix": []
+     }
+    ],
+    "options": []
    }
   ]
  }
