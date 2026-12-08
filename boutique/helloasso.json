@@ -94,6 +94,7 @@
       "question": "Taille t-shirt homme",
       "type": "ChoiceList",
       "choix": [
+       "S",
        "M",
        "L",
        "XL"
@@ -147,6 +148,7 @@
       "question": "Taille t-shirt homme",
       "type": "ChoiceList",
       "choix": [
+       "S",
        "M",
        "L",
        "XL"
