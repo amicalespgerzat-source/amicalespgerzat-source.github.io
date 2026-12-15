@@ -1,16 +1,11 @@
 # Boutique HelloAsso de l'amicale
-# Lance .github/boutique_ha.py toutes les heures de 7 h à 23 h (heure de Paris, à peu près),
-# à la main (Run workflow) ou quand le script change.
-# Écrit boutique/helloasso.json (infos publiques des articles), lu par l'appli (page Boutique).
+# Arrêté depuis la version 101 de l'appli (choix de Thomas) : la boutique de l'appli est gérée
+# seulement par l'onglet « Boutique » du Google Sheets « Gestion affichage ». Plus lancé que à la main.
+# Écrit boutique/helloasso.json (infos publiques des articles), qui n'est plus lu par l'appli.
 # Secrets du dépôt : HELLOASSO_ID et HELLOASSO_SECRET.
 name: Boutique HelloAsso
 
 on:
-  push:
-    branches: [main]
-    paths: [.github/boutique_ha.py]
-  schedule:
-    - cron: "47 6-22 * * *"
   workflow_dispatch:
 
 permissions:
