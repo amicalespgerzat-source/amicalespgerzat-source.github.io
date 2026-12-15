@@ -331,6 +331,9 @@ body[data-view="tour"] #hint, body[data-view="tour"] #addr, body[data-view="bila
 .gpsnote { position: absolute; left: max(12px, env(safe-area-inset-left, 0px)); right: 12px; top: 64px; z-index: 6; display: flex; gap: 10px; align-items: start; background: #256ee6; color: #fff; border-radius: 9px; padding: 9px 12px; font-weight: 600; font-size: 14px; box-shadow: 0 2px 8px rgba(0,0,0,.2); max-width: 460px; }
 .gpsnote span { flex: 1; }
 .gpsnote button { border: 0; background: transparent; color: #fff; font-size: 20px; line-height: 1; padding: 0 2px; }
+.undo { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(62px + env(safe-area-inset-bottom, 0px)); width: min(440px, calc(100vw - 24px)); box-sizing: border-box; display: flex; align-items: center; gap: 10px; background: var(--fg); color: var(--panel); padding: 8px 8px 8px 14px; border-radius: 10px; font-size: 14px; font-weight: 600; z-index: 21; box-shadow: 0 4px 16px rgba(0,0,0,.3); }
+.undo span { flex: 1; min-width: 0; }
+.undo button { flex: none; border: 0; border-radius: 8px; background: #b0181e; color: #fff; font: inherit; font-weight: 700; padding: 9px 14px; cursor: pointer; }
 .toast { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(18px + env(safe-area-inset-bottom, 0px)); background: var(--fg); color: var(--panel); padding: 8px 14px; border-radius: 8px; font-weight: 600; font-size: 14px; z-index: 20; }
 .empty { padding: 4px 16px 12px; color: var(--muted); font-size: 14px; }
 .nodata { position: absolute; inset: 0; display: grid; place-items: center; padding: 24px; text-align: center; }
@@ -461,6 +464,7 @@ header.top .status { color: rgba(255,255,255,.75); }
   </main>
 </div>
 <div class="toast" id="toast" hidden></div>
+<div class="undo" id="undoBar" role="status" hidden><span id="undoTxt"></span><button type="button" id="undoBtn">Annuler</button></div>
 <div class="sheet" id="sheet" hidden></div>
 <div class="recu" id="recu" hidden></div>
 
@@ -900,8 +904,8 @@ function bindDetail() {
   document.querySelectorAll(".rues .rn").forEach(el => el.onclick = () => { const v = +el.dataset.v; S.expand.has(v) ? S.expand.delete(v) : S.expand.add(v); keep(); });
   document.querySelectorAll(".rues .box").forEach(el => el.onclick = () => {
     const v = +el.dataset.v, ids = []; S.data.pts.forEach((p, i) => { if (S.assign[i] === s.c && p[2] === v) ids.push(i); });
-    const all = ids.every(i => stOf(i) === 1);
-    ids.forEach(i => setSt(i, all ? 0 : 1)); saveDone(); if (S.selected >= 0) renderHint(); keep();
+    const all = ids.every(i => stOf(i) === 1), rue = (streetsOf(s.c).find(r => r.v === v) || {}).name || "Rue";
+    bulkSt(ids, all ? 0 : 1, rue); if (S.selected >= 0) renderHint(); keep();
   });
   document.querySelectorAll(".chips button").forEach(el => el.onclick = e => {
     e.stopPropagation();
@@ -928,7 +932,8 @@ function bindDetail() {
   });
   const rs = $("dReset"); if (rs) rs.onclick = () => {
     if (S.confirmReset !== s.c) { S.confirmReset = s.c; keep(); return; }
-    S.confirmReset = null; S.data.pts.forEach((p, i) => { if (S.assign[i] === s.c) setSt(i, 0); }); saveDone(); if (S.selected >= 0) renderHint(); keep();
+    S.confirmReset = null; const ids = []; S.data.pts.forEach((p, i) => { if (S.assign[i] === s.c) ids.push(i); });
+    bulkSt(ids, 0, s.name); if (S.selected >= 0) renderHint(); keep();
   };
   const lk = $("dLink"); if (lk) lk.onclick = () => {
     const done = t => { lk.textContent = t; setTimeout(() => { lk.textContent = "copier le lien"; }, 2500); };
@@ -1399,6 +1404,36 @@ function doneMap(c) {
 }
 function stOf(i) { return doneMap().get(akey(i)) || 0; }
 function setSt(i, v) { const m = doneMap(), k = akey(i); v ? m.set(k, v) : m.delete(k); }
+/* Annuler « Tout décocher » ou une rue entière : bandeau 10 secondes.
+   On remet l'état d'avant (et donc aussi dans la base partagée), sauf pour les adresses changées entre-temps. */
+const UNDO = { c: null, avant: null, apres: null, fin: 0, t: null };
+function bulkSt(ids, v, msg) {
+  const avant = new Map(), apres = new Map();
+  ids.forEach(i => { const k = akey(i), a = stOf(i); if (a !== v) { avant.set(k, a); apres.set(k, v); } setSt(i, v); });
+  saveDone();
+  const n = avant.size, pl = n > 1 ? "s" : "";
+  if (n) offerUndo(`${msg} : ${n} adresse${pl} ${v ? "cochée" : "décochée"}${pl}`, avant, apres);
+}
+function offerUndo(msg, avant, apres) {
+  Object.assign(UNDO, { c: S.communeId, avant, apres, fin: Date.now() + 10000 });
+  $("undoTxt").textContent = msg; $("undoBar").hidden = false; tickUndo();
+}
+function tickUndo() {
+  clearTimeout(UNDO.t);
+  const r = Math.ceil((UNDO.fin - Date.now()) / 1000);
+  if (r <= 0 || UNDO.c !== S.communeId) { hideUndo(); return; }
+  $("undoBtn").textContent = "Annuler (" + r + ")";
+  UNDO.t = setTimeout(tickUndo, 250);
+}
+function hideUndo() { clearTimeout(UNDO.t); UNDO.avant = UNDO.apres = null; $("undoBar").hidden = true; }
+$("undoBtn").onclick = () => {
+  if (!UNDO.avant || UNDO.c !== S.communeId) { hideUndo(); return; }
+  const m = doneMap();
+  UNDO.avant.forEach((a, k) => { if ((m.get(k) || 0) !== UNDO.apres.get(k)) return; a ? m.set(k, a) : m.delete(k); });
+  hideUndo(); saveDone(); NEXT.key = null;
+  const u = document.querySelector(".rues ul"), t = u ? u.scrollTop : 0; renderPanel(); const u2 = document.querySelector(".rues ul"); if (u2) u2.scrollTop = t;
+  if (S.selected >= 0) renderHint(); draw(); toast("Coches remises comme avant");
+};
 function nextSt(v) { return v === 1 ? 2 : v === 2 ? 0 : 1; }
 const STLAB = { 0: "à faire", 1: "fait", 2: "à repasser" };
 const SYNC = { url: (window.COCHES_FB || "").trim().replace(/\/+$/, ""), last: {}, q: [], busy: false, ok: null, t: null, es: null, esC: null };
@@ -1488,7 +1523,7 @@ if (SYNC.url) {
    contient que du charabia. Le code est lu dans la mémoire de l'appli (même adresse, clé amicale-code), sinon
    demandé une fois. */
 const NOTE_SEL = "Calendrier Gerzat, notes V1";
-const NOTE_VERIF = "vQJ+KOL0xsUJoSqC.Wliyu+SadzGIbfrgYUFVfLasJ9k4SLfc";
+const NOTE_VERIF = "6BAYsDf9JcHUgHGQ.PCOlY+D1qVaEqkjytxgxDXfeQ4CqdtES";
 const NOTE_MAX = 100;
 const RAP_MOIS = 16;
 const NOTE_PREDEF = ["Ne souhaite pas de calendrier"];
