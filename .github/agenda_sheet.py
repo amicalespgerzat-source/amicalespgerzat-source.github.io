@@ -77,3 +77,33 @@ def lire_une():
                 m[k] = iso(m[k])
         messages.append(m)
     return messages
+
+
+# Onglet « Adhésion » : Titre, Texte, Lien, Début, Fin, Accueil.
+URL_ADH = "https://docs.google.com/spreadsheets/d/" + FEUILLE + "/gviz/tq?tqx=out:csv&headers=1&sheet=" + urllib.parse.quote("Adhésion")
+CLES_ADH = ["titre", "texte", "lien", "debut", "fin", "accueil"]
+
+
+def lire_adhesion():
+    """Renvoie les lignes de l'onglet Adhésion (dates au format AAAA-MM-JJ), ou None si l'onglet est illisible."""
+    try:
+        with urllib.request.urlopen(URL_ADH, timeout=30) as r:
+            texte = r.read().decode("utf-8")
+    except Exception as err:
+        print("Onglet Adhésion illisible :", err)
+        return None
+    lignes = list(csv.reader(io.StringIO(texte)))
+    if not lignes or not lignes[0] or lignes[0][0].strip().lower() != "titre":
+        print("Onglet Adhésion : en-tête inattendu.")
+        return None
+    liste = []
+    for l in lignes[1:]:
+        l = (l + [""] * len(CLES_ADH))[:len(CLES_ADH)]
+        m = {k: v.strip() for k, v in zip(CLES_ADH, l) if v.strip()}
+        if not m.get("titre"):
+            continue
+        for k in ("debut", "fin"):
+            if m.get(k):
+                m[k] = iso(m[k])
+        liste.append(m)
+    return liste

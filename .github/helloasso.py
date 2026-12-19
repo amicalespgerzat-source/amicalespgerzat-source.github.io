@@ -39,8 +39,19 @@ for e in (_feuille[1] if _feuille is not None else tableau("INSCRIPTIONS")):
     if m and re.fullmatch(r"agenda/inscrits-[a-z0-9-]+\.json", fichier):
         a_faire.append((e, m.group(1), TYPES.get(m.group(2), "Event"), m.group(3), pathlib.Path(fichier)))
 
-if not a_faire:
-    print("Aucune inscription HelloAsso avec liste des inscrits.")
+# Adhésions : pour chaque ligne de l'onglet « Adhésion » dont le lien est une adhésion HelloAsso
+# et qui n'est pas finie, liste des adhérents dans agenda/adherents-<adresse HelloAsso>.json,
+# chiffrée comme les inscrits. L'appli l'affiche à tous les amicalistes (bouton « Voir les adhérents »,
+# choix de Thomas) et s'en sert pour cocher « Adhérent » chez celui qui a donné son nom.
+adhesions = []
+_aujourdhui = datetime.date.today().isoformat()
+for e in (agenda_sheet.lire_adhesion() or []):
+    m = re.search(r"helloasso\.com/associations/([^/]+)/adhesions/([^/?#]+)", e.get("lien", ""))
+    if m and (not e.get("fin") or e["fin"] >= _aujourdhui) and not any(a[3] == m.group(2) for a in adhesions):
+        adhesions.append((e, m.group(1), "Membership", m.group(2), pathlib.Path("agenda/adherents-" + m.group(2).lower() + ".json")))
+
+if not a_faire and not adhesions:
+    print("Aucune inscription HelloAsso avec liste des inscrits, ni adhésion HelloAsso en cours.")
     sys.exit(0)
 if not (ID and SECRET and CODE):
     print("Secrets manquants (HELLOASSO_ID, HELLOASSO_SECRET, CODE_AMICALE) : rien n'est fait.")
@@ -130,3 +141,22 @@ for e, orga, type_, slug, fichier in a_faire:
     contenu["maj"] = datetime.datetime.now(ZoneInfo("Europe/Paris")).strftime("%d/%m à %H h %M")
     ecrire(fichier, contenu)
     print(e.get("titre"), ": liste mise à jour,", len(lignes), "inscription(s).")
+
+for e, orga, type_, slug, fichier in adhesions:
+    noms = set()
+    for it in articles(orga, type_, slug):
+        if it.get("state") in ("Canceled", "Refunded", "Refused", "Abandoned", "Deleted", "Contested"):
+            continue
+        # L'adhérent lui-même ; celui qui a payé seulement si HelloAsso ne donne pas l'adhérent
+        qui = nom(it.get("user")) or nom(it.get("payer"))
+        if qui:
+            noms.add(qui)
+    compte = f"{len(noms)} adhérent(s)." if noms else "Pas encore d'adhérent."
+    contenu = {"titre": e.get("titre", ""), "compte": compte, "lignes": [[n] for n in sorted(noms, key=str.lower)]}
+    ancien = lire_ancien(fichier)
+    if ancien and {k: v for k, v in ancien.items() if k != "maj"} == contenu:
+        print(e.get("titre"), ": adhérents inchangés,", len(noms), "nom(s).")
+        continue
+    contenu["maj"] = datetime.datetime.now(ZoneInfo("Europe/Paris")).strftime("%d/%m à %H h %M")
+    ecrire(fichier, contenu)
+    print(e.get("titre"), ": adhérents mis à jour,", len(noms), "nom(s).")
