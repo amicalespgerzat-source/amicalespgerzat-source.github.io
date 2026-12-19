@@ -126,8 +126,17 @@ if HA_ID and HA_SECRET:
 
 # 1 bis. Script Google « Bureau de l'amicale » : listing, sport, idées, naissance, matériel,
 # et boutique (on lui envoie les commandes HelloAsso, il les range dans son tableau à cocher)
-B_URL = os.environ.get("BUREAU_URL", "").strip()
+# Adresse nettoyée : espaces ou retours à la ligne collés par erreur, « Jeton : » copié avec le jeton
+B_URL = re.sub(r"\s+", "", os.environ.get("BUREAU_URL", ""))
+B_URL = re.sub(r"(?i)jeton=jeton:?", "jeton=", B_URL)
 if B_URL:
+    # Contrôle sans rien afficher du secret
+    pb = []
+    if not B_URL.startswith("https://script.google.com/macros/s/"): pb.append("ne commence pas par https://script.google.com/macros/s/")
+    if "/exec?jeton=" not in B_URL: pb.append("ne contient pas /exec?jeton=")
+    elif len(B_URL.split("?jeton=", 1)[1]) != 64: pb.append("jeton de " + str(len(B_URL.split("?jeton=", 1)[1])) + " caractères au lieu de 64")
+    if B_URL.count("http") > 1: pb.append("contient deux adresses")
+    if pb: print("Secret BUREAU_URL à vérifier : " + ", ".join(pb) + ".")
     try:
         if commandes_boutique is not None:
             req = urllib.request.Request(B_URL, data=json.dumps({"commandes": commandes_boutique}).encode("utf-8"),
