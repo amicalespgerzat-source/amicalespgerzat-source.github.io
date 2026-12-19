@@ -257,7 +257,7 @@ for k in sorted(evenements, key=lambda k: evenements[k]["_date"]):
                 continue
 
 # Photos : quand un lien est ajouté dans la colonne Photos d'une date passée (moins d'un an),
-# une notification « Les photos de ... sont en ligne », une seule fois, en semaine entre 8 h et 21 h.
+# une notification « Photos : titre », « Les photos du (jour) sont en ligne... », une seule fois par date, en semaine entre 8 h et 21 h.
 for k in sorted(evenements, key=lambda k: evenements[k]["_date"]):
     e = evenements[k]
     age = (aujourdhui - e["_date"]).days
@@ -265,7 +265,7 @@ for k in sorted(evenements, key=lambda k: evenements[k]["_date"]):
         continue
     if journee and not week_end:
         ok = envoyer(k + ":photos", "Photos : " + e["titre"],
-                     "Les photos de " + e["titre"] + " du " + jour(e["_date"]) + " sont en ligne. Elles sont dans l'agenda de l'appli.")
+                     "Les photos du " + jour(e["_date"]) + " sont en ligne. Elles sont dans l'agenda de l'appli.")
         probleme |= not ok
 
 # À la une : notification quand un message marqué « oui » dans la colonne notifier commence.
