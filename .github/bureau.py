@@ -129,6 +129,7 @@ if HA_ID and HA_SECRET:
 # Adresse nettoyée : espaces ou retours à la ligne collés par erreur, « Jeton : » copié avec le jeton
 B_URL = re.sub(r"\s+", "", os.environ.get("BUREAU_URL", ""))
 B_URL = re.sub(r"(?i)jeton=jeton:?", "jeton=", B_URL)
+B_URL = re.sub(r"(?i)[?&]\s*jeton\s*[=:]\s*", "?jeton=", B_URL)
 # Jeton collé juste après /exec, sans « ?jeton= »
 B_URL = re.sub(r"/exec[?&=:]?(?:jeton[=:]?)?([A-Za-z0-9]{64})$", r"/exec?jeton=\1", B_URL)
 if B_URL:
@@ -139,6 +140,11 @@ if B_URL:
         pb.append("ne contient pas /exec?jeton=")
         pb.append("finit par /exec" if B_URL.endswith("/exec") else "finit par /dev" if "/dev" in B_URL else "contient jeton=" if "jeton=" in B_URL else "pas de jeton=")
         pb.append(str(len(B_URL)) + " caractères en tout")
+        i = B_URL.find("/exec")
+        if i < 0: pb.append("pas de /exec")
+        else:
+            suite = B_URL[i + 5:i + 12]
+            pb.append("après /exec : " + "".join(ch if not ch.isalnum() else "x" for ch in suite) + " (x = lettre ou chiffre)")
     elif len(B_URL.split("?jeton=", 1)[1]) != 64: pb.append("jeton de " + str(len(B_URL.split("?jeton=", 1)[1])) + " caractères au lieu de 64")
     if B_URL.count("http") > 1: pb.append("contient deux adresses")
     if pb: print("Secret BUREAU_URL à vérifier : " + ", ".join(pb) + ".")
