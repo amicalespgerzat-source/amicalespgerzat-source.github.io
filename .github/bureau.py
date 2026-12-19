@@ -4,7 +4,14 @@
 # (secret COMPTA_URL, adresse avec jeton), ajoute les tuiles de .github/bureau_tuiles.json,
 # chiffre le tout avec le code du bureau (secret CODE_BUREAU) et l'écrit dans bureau/bureau.json.
 # Le dépôt est public : rien n'y est en clair. Le fichier ne change que si les chiffres changent.
-import base64, datetime, json, os, pathlib, sys, urllib.request
+# Depuis la version 111 (icônes de l'espace bureau), en plus, si les secrets existent :
+#   BUREAU_URL : script Google « Bureau de l'amicale » (appli/bureau/Code.gs, adresse avec ?jeton=...) :
+#                adhésions de l'année, événements sportifs, boîte à idées, naissance et mariage, locations de matériel,
+#                boutique à distribuer (on lui envoie les commandes HelloAsso) ;
+#   HELLOASSO_ID, HELLOASSO_SECRET : inscriptions et montants encaissés sur HelloAsso, par formulaire ;
+#   ONESIGNAL_CLE : nombre de téléphones qui reçoivent les notifications.
+# Chaque partie qui échoue est simplement absente : les comptes restent publiés.
+import base64, datetime, json, os, pathlib, re, sys, urllib.parse, urllib.request
 from zoneinfo import ZoneInfo
 from cryptography.hazmat.primitives import hashes
 from cryptography.hazmat.primitives.ciphers.aead import AESGCM
@@ -36,6 +43,121 @@ for e in comptes.get("enveloppes", []):
 
 tuiles = json.loads(pathlib.Path(".github/bureau_tuiles.json").read_text(encoding="utf-8"))
 
+
+def lire_json(url, donnees=None, entetes=None):
+    h = {"User-Agent": "amicale-bureau", "Accept": "application/json"}
+    h.update(entetes or {})
+    if donnees is not None:
+        donnees = urllib.parse.urlencode(donnees).encode()
+        h["Content-Type"] = "application/x-www-form-urlencoded"
+    with urllib.request.urlopen(urllib.request.Request(url, data=donnees, headers=h), timeout=60) as r:
+        return json.loads(r.read().decode("utf-8") or "{}")
+
+
+extra = {}
+commandes_boutique = None
+
+# 1 ter. HelloAsso : pour chaque formulaire HelloAsso de l'agenda (12 derniers mois et à venir) et de l'onglet Adhésion,
+# nombre de commandes, de places et montant encaissé.
+HA_ID, HA_SECRET = os.environ.get("HELLOASSO_ID", "").strip(), os.environ.get("HELLOASSO_SECRET", "").strip()
+TYPES = {"evenements": "Event", "adhesions": "Membership", "boutiques": "Shop", "formulaires": "PaymentForm", "collectes": "CrowdFunding", "paiements": "PaymentForm"}
+if HA_ID and HA_SECRET:
+    try:
+        sys.path.insert(0, ".github")
+        import agenda_sheet
+        limite = (datetime.date.today() - datetime.timedelta(days=365)).isoformat()
+        formulaires = []
+        f = agenda_sheet.lire_agenda()
+        for e in (f[1] if f else []):
+            if (e.get("date") or "") >= limite:
+                formulaires.append((e.get("titre", ""), e.get("date", ""), e.get("lien", "")))
+        for e in (agenda_sheet.lire_adhesion() or []):
+            if not e.get("fin") or e["fin"] >= limite:
+                formulaires.append((e.get("titre", ""), e.get("fin", ""), e.get("lien", "")))
+        API = "https://api.helloasso.com"
+        jeton = lire_json(API + "/oauth2/token", {"grant_type": "client_credentials", "client_id": HA_ID, "client_secret": HA_SECRET})["access_token"]
+        vus, liste = set(), []
+        for titre, date, lien in formulaires:
+            m = re.search(r"helloasso\.com/associations/([^/]+)/([^/]+)/([^/?#]+)", lien or "")
+            if not m or m.group(3) in vus:
+                continue
+            vus.add(m.group(3))
+            commandes, places, total, page = set(), 0, 0, 1
+            while True:
+                q = urllib.parse.urlencode({"pageSize": 100, "pageIndex": page})
+                rep = lire_json(f"{API}/v5/organizations/{m.group(1)}/forms/{TYPES.get(m.group(2), 'Event')}/{m.group(3)}/items?{q}", entetes={"Authorization": "Bearer " + jeton})
+                for it in rep.get("data") or []:
+                    if it.get("state") in ("Canceled", "Refunded", "Refused", "Abandoned", "Deleted", "Contested"):
+                        continue
+                    commandes.add((it.get("order") or {}).get("id") or it.get("id"))
+                    places += 1
+                    total += it.get("amount") or 0
+                pag = rep.get("pagination") or {}
+                if page >= (pag.get("totalPages") or 1) or not rep.get("data"):
+                    break
+                page += 1
+            liste.append({"titre": titre, "date": date, "commandes": len(commandes), "places": places, "montant": round(total / 100, 2)})
+        extra["helloasso"] = sorted(liste, key=lambda x: x["date"], reverse=True)
+        # Boutiques HelloAsso de l'amicale : une ligne par article commandé (pour la distribution)
+        ORGA = "amicale-des-sapeurs-pompiers-de-gerzat"
+        nom = lambda p: " ".join(x for x in [((p or {}).get("lastName") or "").strip().upper(), ((p or {}).get("firstName") or "").strip().title()] if x)
+        commandes_boutique = []
+        q = urllib.parse.urlencode({"formTypes": "Shop", "pageSize": 100})
+        for f in lire_json(f"{API}/v5/organizations/{ORGA}/forms?{q}", entetes={"Authorization": "Bearer " + jeton}).get("data") or []:
+            page = 1
+            while True:
+                q2 = urllib.parse.urlencode({"pageSize": 100, "pageIndex": page, "withDetails": "true"})
+                rep = lire_json(f"{API}/v5/organizations/{ORGA}/forms/Shop/{f.get('formSlug')}/items?{q2}", entetes={"Authorization": "Bearer " + jeton})
+                for it in rep.get("data") or []:
+                    if it.get("state") in ("Canceled", "Refunded", "Refused", "Abandoned", "Deleted", "Contested"):
+                        continue
+                    detail = [str(c.get("name", "")) + " : " + str(c.get("answer", "")) for c in it.get("customFields") or [] if c.get("answer")]
+                    detail += [str(o.get("name", "")) for o in it.get("options") or [] if o.get("name")]
+                    date = ((it.get("order") or {}).get("date") or "")[:10]
+                    commandes_boutique.append({"id": it.get("id"), "date": "/".join(reversed(date.split("-"))) if date else "",
+                                               "nom": nom(it.get("payer")) or nom(it.get("user")), "article": it.get("name") or "",
+                                               "detail": ", ".join(detail), "montant": round((it.get("amount") or 0) / 100, 2), "boutique": f.get("title") or ""})
+                pag = rep.get("pagination") or {}
+                if page >= (pag.get("totalPages") or 1) or not rep.get("data"):
+                    break
+                page += 1
+    except Exception as e:
+        print("HelloAsso : lecture impossible (" + type(e).__name__ + ").")
+
+# 1 bis. Script Google « Bureau de l'amicale » : listing, sport, idées, naissance, matériel,
+# et boutique (on lui envoie les commandes HelloAsso, il les range dans son tableau à cocher)
+B_URL = os.environ.get("BUREAU_URL", "").strip()
+if B_URL:
+    try:
+        if commandes_boutique is not None:
+            req = urllib.request.Request(B_URL, data=json.dumps({"commandes": commandes_boutique}).encode("utf-8"),
+                                         headers={"User-Agent": "amicale-bureau", "Content-Type": "application/json"})
+            with urllib.request.urlopen(req, timeout=120) as rep:
+                b = json.loads(rep.read().decode("utf-8") or "{}")
+        else:
+            b = lire_json(B_URL)
+        if b.get("ok"):
+            # L'adresse du script (avec son jeton) va dans le fichier chiffré : l'appli s'en sert pour lire et cocher en direct
+            extra["script"] = B_URL
+            for k in ("amicalistes", "sportifs", "idees", "naissance", "materiel", "listes"):
+                if isinstance(b.get(k), dict) and not b[k].get("erreur"):
+                    extra[k] = b[k]
+                elif isinstance(b.get(k), dict):
+                    print("Script Bureau,", k, ":", b[k]["erreur"])
+        else:
+            print("Script Bureau : jeton refusé ou réponse inattendue.")
+    except Exception as e:
+        print("Script Bureau injoignable (" + type(e).__name__ + ").")
+
+# 1 quater. OneSignal : téléphones abonnés aux notifications
+OS_CLE = os.environ.get("ONESIGNAL_CLE", "").strip()
+if OS_CLE:
+    try:
+        a = lire_json("https://api.onesignal.com/apps/ff8f17cb-65d5-4a47-8825-8860c79a6e52", entetes={"Authorization": "Key " + OS_CLE})
+        extra["notifications"] = {"abonnes": a.get("messageable_players"), "total": a.get("players")}
+    except Exception as e:
+        print("OneSignal : lecture impossible (" + type(e).__name__ + ").")
+
 # 2. Comparer avec la version en ligne (sans la date) pour ne pas changer le fichier pour rien
 ancien = None
 try:
@@ -45,12 +167,12 @@ try:
 except Exception:
     pass
 sans_date = lambda d: {k: v for k, v in (d or {}).items() if k != "maj"}
-if ancien and ancien.get("tuiles") == tuiles and sans_date(ancien.get("comptes")) == sans_date(comptes):
+if ancien and ancien.get("tuiles") == tuiles and sans_date(ancien.get("comptes")) == sans_date(comptes) and ancien.get("extra", {}) == extra:
     print("Comptes inchangés.")
     sys.exit(0)
 
 comptes["maj"] = datetime.datetime.now(ZoneInfo("Europe/Paris")).strftime("%d/%m/%Y")
-contenu = {"tuiles": tuiles, "comptes": comptes}
+contenu = {"tuiles": tuiles, "comptes": comptes, "extra": extra}
 
 # 3. Chiffrer et écrire
 sel, iv = os.urandom(16), os.urandom(12)

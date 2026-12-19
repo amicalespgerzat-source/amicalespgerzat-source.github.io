@@ -1,5 +1,5 @@
 // Changer le numéro à chaque nouvelle version de l'appli
-const CACHE = "amicale-gerzat-v109";
+const CACHE = "amicale-gerzat-v111";
 const FICHIERS = [
   "./",
   "index.html",

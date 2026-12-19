@@ -1,6 +1,7 @@
 # Espace bureau de l'appli : comptes de l'amicale (totaux), chiffrés avec le code du bureau.
 # Lance .github/bureau.py chaque nuit (vers 3 h 40, heure de Paris), ou à la main (Run workflow).
-# Secrets du dépôt : COMPTA_URL (script Google de la compta, avec jeton) et CODE_BUREAU.
+# Secrets du dépôt : COMPTA_URL (script Google de la compta, avec jeton) et CODE_BUREAU ;
+# facultatifs : BUREAU_URL (script Google « Bureau de l'amicale »), HELLOASSO_ID, HELLOASSO_SECRET, ONESIGNAL_CLE.
 name: Comptes du bureau
 
 on:
@@ -29,6 +30,10 @@ jobs:
         env:
           COMPTA_URL: ${{ secrets.COMPTA_URL }}
           CODE_BUREAU: ${{ secrets.CODE_BUREAU }}
+          BUREAU_URL: ${{ secrets.BUREAU_URL }}
+          HELLOASSO_ID: ${{ secrets.HELLOASSO_ID }}
+          HELLOASSO_SECRET: ${{ secrets.HELLOASSO_SECRET }}
+          ONESIGNAL_CLE: ${{ secrets.ONESIGNAL_CLE }}
         run: python3 .github/bureau.py
 
       - name: Enregistrer et mettre en ligne
