@@ -129,6 +129,8 @@ if HA_ID and HA_SECRET:
 # Adresse nettoyée : espaces ou retours à la ligne collés par erreur, « Jeton : » copié avec le jeton
 B_URL = re.sub(r"\s+", "", os.environ.get("BUREAU_URL", ""))
 B_URL = re.sub(r"(?i)jeton=jeton:?", "jeton=", B_URL)
+# Jeton collé juste après /exec, sans « ?jeton= »
+B_URL = re.sub(r"/exec[?&=:]?(?:jeton[=:]?)?([A-Za-z0-9]{64})$", r"/exec?jeton=\1", B_URL)
 if B_URL:
     # Contrôle sans rien afficher du secret
     pb = []
