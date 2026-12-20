@@ -124,6 +124,36 @@ if HA_ID and HA_SECRET:
     except Exception as e:
         print("HelloAsso : lecture impossible (" + type(e).__name__ + ").")
 
+# Articles permanents de la boutique (pour séparer la boutique des commandes ponctuelles, comme les t-shirts) :
+# articles HelloAsso sans dates de vente et lignes de l'onglet Boutique de « Gestion affichage » sans dates.
+# Une ligne de l'onglet avec des dates rend l'article ponctuel.
+try:
+    import csv, io
+    perm, ponct = set(), set()
+    cle = lambda s: re.sub(r"\s+", " ", (s or "").strip().lower())
+    ha = pathlib.Path(__file__).resolve().parent.parent / "boutique" / "helloasso.json"
+    if ha.exists():
+        for b in json.loads(ha.read_text(encoding="utf-8")) or []:
+            for a in b.get("articles") or []:
+                (ponct if a.get("debut_vente") or a.get("fin_vente") else perm).add(cle(a.get("nom")))
+    u = "https://docs.google.com/spreadsheets/d/1-ANd1ryleo8jOcjUr5rnV2J7HfhO6sL6G3bcjBg8ZNg/gviz/tq?tqx=out:csv&headers=1&sheet=Boutique"
+    with urllib.request.urlopen(urllib.request.Request(u, headers={"User-Agent": "amicale-bureau"}), timeout=60) as rep:
+        lignes = list(csv.reader(io.StringIO(rep.read().decode("utf-8"))))
+    if lignes:
+        tt = [cle(x) for x in lignes[0]]
+        col = lambda m: next((i for i, x in enumerate(tt) if x.startswith(m)), -1)
+        ca, cd, cf = col("article"), col("début"), col("fin")
+        for l in lignes[1:]:
+            n = cle(l[ca]) if 0 <= ca < len(l) else ""
+            if not n: continue
+            dates = any(0 <= c < len(l) and l[c].strip() for c in (cd, cf))
+            if dates: ponct.add(n); perm.discard(n)
+            elif n not in ponct: perm.add(n)
+    if perm:
+        extra["boutique_permanents"] = sorted(perm)
+except Exception as e:
+    print("Articles de la boutique : lecture impossible (" + type(e).__name__ + ").")
+
 # 1 bis. Script Google « Bureau de l'amicale » : listing, sport, idées, naissance, matériel,
 # et boutique (on lui envoie les commandes HelloAsso, il les range dans son tableau à cocher)
 # Adresse nettoyée : espaces ou retours à la ligne collés par erreur, « Jeton : » copié avec le jeton
