@@ -189,7 +189,7 @@ if B_URL:
         if b.get("ok"):
             # L'adresse du script (avec son jeton) va dans le fichier chiffré : l'appli s'en sert pour lire et cocher en direct
             extra["script"] = B_URL
-            for k in ("amicalistes", "sportifs", "idees", "naissance", "materiel", "listes"):
+            for k in ("amicalistes", "sportifs", "idees", "naissance", "materiel", "listes", "tournees"):
                 if isinstance(b.get(k), dict) and not b[k].get("erreur"):
                     extra[k] = b[k]
                 elif isinstance(b.get(k), dict):
