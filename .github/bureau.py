@@ -148,7 +148,8 @@ if HA_ID and HA_SECRET:
 
 # Articles permanents de la boutique (pour séparer la boutique des commandes ponctuelles, comme les t-shirts) :
 # articles HelloAsso sans dates de vente et lignes de l'onglet Boutique de « Gestion affichage » sans dates.
-# Une ligne de l'onglet avec des dates rend l'article ponctuel.
+# Une ligne de l'onglet avec des dates rend l'article ponctuel. Si l'onglet a des articles, un article HelloAsso
+# qui n'y est pas est ponctuel (version 118).
 try:
     import csv, io
     perm, ponct = set(), set()
@@ -161,7 +162,10 @@ try:
     u = "https://docs.google.com/spreadsheets/d/1-ANd1ryleo8jOcjUr5rnV2J7HfhO6sL6G3bcjBg8ZNg/gviz/tq?tqx=out:csv&headers=1&sheet=Boutique"
     with urllib.request.urlopen(urllib.request.Request(u, headers={"User-Agent": "amicale-bureau"}), timeout=60) as rep:
         lignes = list(csv.reader(io.StringIO(rep.read().decode("utf-8"))))
-    if lignes:
+    if len(lignes) > 1:
+        # Version 118 (demande de Thomas) : quand l'onglet a des articles, lui seul dit ce qui est permanent.
+        # Un article HelloAsso absent de l'onglet (t-shirts...) est une commande ponctuelle.
+        perm = set()
         tt = [cle_art(x) for x in lignes[0]]
         col = lambda m: next((i for i, x in enumerate(tt) if x.startswith(m)), -1)
         ca, cd, cf = col("article"), col("début"), col("fin")
