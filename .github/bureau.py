@@ -121,6 +121,28 @@ if HA_ID and HA_SECRET:
                 if page >= (pag.get("totalPages") or 1) or not rep.get("data"):
                     break
                 page += 1
+        # Articles pris avec l'adhésion (options du formulaire d'adhésion, comme l'écusson) : à distribuer aussi
+        # (version 117, demande de Thomas). Numéro « A » + numéro de l'adhésion + « - » + rang de l'option.
+        q = urllib.parse.urlencode({"formTypes": "Membership", "pageSize": 100})
+        for f in lire_json(f"{API}/v5/organizations/{ORGA}/forms?{q}", entetes={"Authorization": "Bearer " + jeton}).get("data") or []:
+            page = 1
+            while True:
+                q2 = urllib.parse.urlencode({"pageSize": 100, "pageIndex": page, "withDetails": "true"})
+                rep = lire_json(f"{API}/v5/organizations/{ORGA}/forms/Membership/{f.get('formSlug')}/items?{q2}", entetes={"Authorization": "Bearer " + jeton})
+                for it in rep.get("data") or []:
+                    if it.get("state") in ("Canceled", "Refunded", "Refused", "Abandoned", "Deleted", "Contested"):
+                        continue
+                    date = ((it.get("order") or {}).get("date") or "")[:10]
+                    for k, o in enumerate(it.get("options") or []):
+                        if not o.get("name"):
+                            continue
+                        commandes_boutique.append({"id": f"A{it.get('id')}-{k}", "date": "/".join(reversed(date.split("-"))) if date else "",
+                                                   "nom": nom(it.get("user")) or nom(it.get("payer")), "article": o.get("name") or "",
+                                                   "detail": "", "montant": round((o.get("amount") or 0) / 100, 2), "boutique": f.get("title") or "Adhésion"})
+                pag = rep.get("pagination") or {}
+                if page >= (pag.get("totalPages") or 1) or not rep.get("data"):
+                    break
+                page += 1
     except Exception as e:
         print("HelloAsso : lecture impossible (" + type(e).__name__ + ").")
 
