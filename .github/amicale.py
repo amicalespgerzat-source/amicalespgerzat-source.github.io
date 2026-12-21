@@ -4,6 +4,7 @@
 # 2. envoyer les notifications automatiques de chaque date :
 #    à l'ajout, 15 jours avant (vers 18 h), la veille (vers 18 h),
 #    et pour une inscription, une semaine avant la fin (vers 18 h).
+# Chaque notification est programmée chez OneSignal à son heure (voir plus bas).
 # Pas de notification le samedi ni le dimanche, sauf celle de la veille :
 # un rappel qui tomberait le week-end part le vendredi d'avant,
 # une nouvelle date ajoutée le week-end est annoncée le lundi.
@@ -143,46 +144,120 @@ def phrase(*morceaux):
     return t[0].upper() + t[1:] + "." if t else ""
 
 
-def inscription(e):
+def inscription(e, ref):
+    """Phrase d'inscription, vue depuis le jour d'envoi ref."""
     if e.get("dernierJour"):
         try:
             fin = lire(e["dernierJour"])
         except Exception:
             return ""
-        if fin >= aujourdhui:
+        if fin >= ref:
             return " Inscription dans l'appli avant le " + jour(fin + datetime.timedelta(days=1)) + "."
     return ""
 
 
+# Les notifications sont confiées à OneSignal avec leur heure d'envoi (send_after).
+# GitHub ne lance pas toujours l'automatisme à l'heure prévue (parfois 2 ou 3 fois par jour seulement) :
+# à chaque passage, tout ce qui doit partir dans les 48 heures est programmé chez OneSignal,
+# qui l'envoie à l'heure même si GitHub ne repasse pas.
+# Une notification programmée qui n'a plus lieu d'être (date retirée, texte ou heure changés) est annulée.
+# Ce qui a été envoyé ou programmé est dans agenda/notifications.json (jour d'envoi),
+# ce qui attend son heure dans agenda/notifications-prevues.json (numéro OneSignal, heure, texte).
+TZ = ZoneInfo("Europe/Paris")
+HORIZON = datetime.timedelta(hours=48)
+limite = maintenant + HORIZON
+
 fichier_suivi = pathlib.Path("agenda/notifications.json")
 suivi = json.loads(fichier_suivi.read_text(encoding="utf-8")) if fichier_suivi.exists() else {}
+fichier_prevu = pathlib.Path("agenda/notifications-prevues.json")
+prevues = json.loads(fichier_prevu.read_text(encoding="utf-8")) if fichier_prevu.exists() else {}
+# Celles dont l'heure est passée sont parties : on les oublie ici, elles restent dans le suivi
+prevues = {c: p for c, p in prevues.items() if datetime.datetime.fromisoformat(p["quand"]) > maintenant}
 
 
-def envoyer(cle_suivi, titre, texte, url=LIEN):
+def a(d, h, m=0):
+    return datetime.datetime(d.year, d.month, d.day, h, m, tzinfo=TZ)
+
+
+def prochain(depuis, ouverture, fin=(21, 0), week_end_ok=False):
+    """Premier moment à partir de depuis qui tombe dans le créneau du jour (ouverture à fin),
+    en semaine seulement sauf si week_end_ok."""
+    for i in range(10):
+        j = (depuis + datetime.timedelta(days=i)).date()
+        if j.weekday() >= 5 and not week_end_ok:
+            continue
+        if depuis < a(j, *fin):
+            return max(depuis, a(j, *ouverture))
+    return None
+
+
+JOURNEE = (8, 0)    # nouvelles dates et photos : en semaine, de 8 h à 21 h
+UNE = (7, 45)       # À la une : en semaine, de 7 h 45 à 21 h
+SOIR = (18, 0)      # rappels : de 18 h à 21 h (la veille, même le week-end)
+
+
+def lien_de(cle_suivi, url):
     # Une notification liée à une date ouvre la page de cet événement dans l'appli
     if url == LIEN and ":" in cle_suivi:
-        url = "https://amicalespgerzat-source.github.io/#evt-" + cle_suivi.rsplit(":", 1)[0]
-    print(("[essai] " if ESSAI else "") + "Notification :", titre, "|", texte, "|", url)
+        return "https://amicalespgerzat-source.github.io/#evt-" + cle_suivi.rsplit(":", 1)[0]
+    return url
+
+
+def signature(n):
+    return n["titre"] + "|" + n["texte"] + "|" + n["url"]
+
+
+def onesignal(methode, chemin, corps=None):
+    req = urllib.request.Request("https://api.onesignal.com/" + chemin, method=methode,
+                                 data=json.dumps(corps).encode("utf-8") if corps is not None else None,
+                                 headers={"Content-Type": "application/json", "Authorization": "Key " + CLE})
+    with urllib.request.urlopen(req, timeout=30) as r:
+        return json.loads(r.read().decode("utf-8") or "{}")
+
+
+def envoyer(cle_suivi, titre, texte, url=LIEN, quand=None):
+    url = lien_de(cle_suivi, url)
+    plus_tard = quand is not None and quand > maintenant + datetime.timedelta(minutes=2)
+    moment = ("prévue le " + jour(quand.date()) + " à " + quand.strftime("%H h %M")) if plus_tard else "envoyée maintenant"
+    print(("[essai] " if ESSAI else "") + "Notification " + moment + " :", titre, "|", texte, "|", url)
+    jour_envoi = (quand.date() if plus_tard else aujourdhui).isoformat()
     if ESSAI:
-        suivi[cle_suivi] = aujourdhui.isoformat()
+        suivi[cle_suivi] = jour_envoi
+        if plus_tard:
+            prevues[cle_suivi] = {"id": "essai", "quand": quand.isoformat(), "sig": titre + "|" + texte + "|" + url}
         return True
     if not CLE:
         print("Clé OneSignal absente : rien n'est envoyé. Ajouter le secret ONESIGNAL_CLE dans GitHub.")
         return False
     corps = {"app_id": APP_ID, "target_channel": "push", "included_segments": ["Total Subscriptions"],
              "headings": {"en": titre, "fr": titre}, "contents": {"en": texte, "fr": texte}, "url": url}
-    req = urllib.request.Request("https://api.onesignal.com/notifications", data=json.dumps(corps).encode("utf-8"),
-                                 headers={"Content-Type": "application/json", "Authorization": "Key " + CLE})
+    if plus_tard:
+        corps["send_after"] = quand.strftime("%Y-%m-%d %H:%M:%S GMT%z")
     try:
-        with urllib.request.urlopen(req, timeout=30) as r:
-            reponse = json.loads(r.read().decode("utf-8") or "{}")
+        reponse = onesignal("POST", "notifications", corps)
     except Exception as err:
         print("Envoi refusé :", err)
         return False
     if reponse.get("errors"):
         print("OneSignal a répondu :", reponse["errors"])
-    suivi[cle_suivi] = aujourdhui.isoformat()
+    suivi[cle_suivi] = jour_envoi
+    if plus_tard:
+        prevues[cle_suivi] = {"id": reponse.get("id", ""), "quand": quand.isoformat(), "sig": titre + "|" + texte + "|" + url}
     return True
+
+
+def annuler(cle_suivi, p):
+    print(("[essai] " if ESSAI else "") + "Notification prévue annulée :", cle_suivi, "|", p["sig"])
+    if ESSAI or not p.get("id") or p["id"] == "essai":
+        return True
+    if not CLE:
+        return False
+    try:
+        onesignal("DELETE", "notifications/" + p["id"] + "?app_id=" + APP_ID)
+        return True
+    except Exception as err:
+        print("Annulation refusée :", err)
+        return False
 
 
 if os.environ.get("TEST_ENVOI") == "true":    # bouton Run workflow, case cochée
@@ -191,85 +266,91 @@ if os.environ.get("TEST_ENVOI") == "true":    # bouton Run workflow, case coché
     if probleme_test:
         sys.exit(1)
 
-journee = 8 <= maintenant.hour < 21          # pas de notification la nuit
-week_end = aujourdhui.weekday() >= 5          # samedi ou dimanche
-
 
 def avancer(d):
     """Un rappel prévu le samedi ou le dimanche part le vendredi d'avant."""
     return d - datetime.timedelta(days=max(0, d.weekday() - 4))
 
-soir = maintenant.hour >= 18 and EVENEMENT != "push"
-probleme = False
+
+# On recalcule tout, y compris ce qui est déjà programmé et pas encore parti,
+# puis on compare avec ce qui est programmé.
+en_attente = {c: suivi.pop(c) for c in prevues if c in suivi}
+etat = dict(suivi)          # envoyé, plus ce qu'on propose ci-dessous
+candidats = {}
+
+
+def proposer(cle_suivi, titre, texte, quand, url=LIEN):
+    candidats[cle_suivi] = {"titre": titre, "texte": texte, "url": lien_de(cle_suivi, url), "quand": quand}
+    etat[cle_suivi] = quand.date().isoformat()
+
+
+def jours_pris(k):
+    """Jours où cette date a déjà une notification : une seule par jour et par date."""
+    return {v for c, v in etat.items() if c.rsplit(":", 1)[0] == k}
+
 
 for k in sorted(evenements, key=lambda k: evenements[k]["_date"]):
     e = evenements[k]
-    n = (e["_date"] - aujourdhui).days
-    if n < 0:
-        continue
-    deja_aujourdhui = any(suivi.get(k + ":" + q) == aujourdhui.isoformat() for q in ("nouveau", "j15", "relance", "veille"))
-
-    # A l'ajout
-    if (k + ":nouveau") not in suivi and n >= 1:
-        if journee and not week_end:
-            ok = envoyer(k + ":nouveau", "Nouvelle date : " + e["titre"],
-                         phrase(jour(e["_date"]), e.get("heure", ""), e.get("lieu", "")) + inscription(e))
-            probleme |= not ok
+    d = e["_date"]
+    if d < aujourdhui:
         continue
 
-    if deja_aujourdhui or not soir:
+    # A l'ajout : en semaine de 8 h à 21 h ; une date ajoutée le week-end est annoncée le lundi
+    if (k + ":nouveau") not in etat:
+        q = prochain(maintenant, JOURNEE)
+        if q and q.date() < d and q <= limite:
+            proposer(k + ":nouveau", "Nouvelle date : " + e["titre"],
+                     phrase(jour(d), e.get("heure", ""), e.get("lieu", "")) + inscription(e, q.date()), q)
         continue
 
-    # La veille, même le week-end
-    if (k + ":veille") not in suivi and n == 1:
-        ok = envoyer(k + ":veille", e["titre"],
-                     "N'oublie pas, c'est demain ! " + phrase(e.get("heure", ""), e.get("lieu", "")) + (" " + e["detail"] if e.get("detail") else ""))
-        probleme |= not ok
-        continue
+    annonce = lire(etat[k + ":nouveau"])
 
-    if week_end:
-        continue
+    # La veille vers 18 h, même le week-end
+    if (k + ":veille") not in etat:
+        veille = d - datetime.timedelta(days=1)
+        q = prochain(max(maintenant, a(veille, *SOIR)), SOIR, week_end_ok=True)
+        if q and q.date() == veille and q <= limite and veille.isoformat() not in jours_pris(k):
+            proposer(k + ":veille", e["titre"],
+                     "N'oublie pas, c'est demain ! " + phrase(e.get("heure", ""), e.get("lieu", "")) + (" " + e["detail"] if e.get("detail") else ""), q)
 
-    # 15 jours avant, sauf si la date vient d'être annoncée
-    annonce = suivi.get(k + ":nouveau", "2000-01-01")
-    recente = (e["_date"] - lire(annonce)).days <= 15
-    if (k + ":j15") not in suivi and n >= 2 and aujourdhui >= avancer(e["_date"] - datetime.timedelta(days=15)) and not recente:
-        quand = "deux semaines" if n >= 14 else f"{n} jours"
-        ok = envoyer(k + ":j15", e["titre"],
-                     f"C'est dans {quand} ! " + phrase(jour(e["_date"]), e.get("heure", ""), e.get("lieu", "")) + inscription(e))
-        probleme |= not ok
-        continue
+    # 15 jours avant vers 18 h (le vendredi si ça tombe le week-end), sauf si la date vient d'être annoncée
+    if (k + ":j15") not in etat and (d - annonce).days > 15:
+        q = prochain(max(maintenant, a(avancer(d - datetime.timedelta(days=15)), *SOIR)), SOIR)
+        if q and (d - q.date()).days >= 2 and q <= limite and q.date().isoformat() not in jours_pris(k):
+            n = (d - q.date()).days
+            quand = "deux semaines" if n >= 14 else f"{n} jours"
+            proposer(k + ":j15", e["titre"],
+                     f"C'est dans {quand} ! " + phrase(jour(d), e.get("heure", ""), e.get("lieu", "")) + inscription(e, q.date()), q)
 
-    # Inscription : une semaine avant la fin, sauf si elle vient d'être annoncée
-    if e.get("dernierJour") and e.get("lien") and (k + ":relance") not in suivi:
+    # Inscription : une semaine avant la fin vers 18 h, sauf si elle vient d'être annoncée
+    if e.get("dernierJour") and e.get("lien") and (k + ":relance") not in etat:
         try:
             fermeture = lire(e["dernierJour"]) + datetime.timedelta(days=1)
         except Exception:
             fermeture = None
-        if fermeture:
-            reste = (fermeture - aujourdhui).days
-            if reste >= 2 and aujourdhui >= avancer(fermeture - datetime.timedelta(days=7)) and (fermeture - lire(annonce)).days > 7:
+        if fermeture and (fermeture - annonce).days > 7:
+            q = prochain(max(maintenant, a(avancer(fermeture - datetime.timedelta(days=7)), *SOIR)), SOIR)
+            if q and (fermeture - q.date()).days >= 2 and q <= limite and q.date().isoformat() not in jours_pris(k):
+                reste = (fermeture - q.date()).days
                 debut = "Plus qu'une semaine pour t'inscrire ! " if reste >= 7 else f"Plus que {reste} jours pour t'inscrire ! "
-                ok = envoyer(k + ":relance", e["titre"],
-                             debut + phrase(jour(e["_date"]), e.get("heure", "")) +
-                             " Inscription dans l'appli avant le " + jour(fermeture) + ".")
-                probleme |= not ok
-                continue
+                proposer(k + ":relance", e["titre"],
+                         debut + phrase(jour(d), e.get("heure", "")) +
+                         " Inscription dans l'appli avant le " + jour(fermeture) + ".", q)
 
 # Photos : quand un lien est ajouté dans la colonne Photos d'une date passée (moins d'un an),
 # une notification « Photos : titre », « Les photos du (jour) sont en ligne... », une seule fois par date, en semaine entre 8 h et 21 h.
 for k in sorted(evenements, key=lambda k: evenements[k]["_date"]):
     e = evenements[k]
     age = (aujourdhui - e["_date"]).days
-    if age < 1 or age > 366 or not e.get("photos", "").startswith("https://") or (k + ":photos") in suivi:
+    if age < 1 or age > 366 or not e.get("photos", "").startswith("https://") or (k + ":photos") in etat:
         continue
-    if journee and not week_end:
-        ok = envoyer(k + ":photos", "Photos : " + e["titre"],
-                     "Les photos du " + jour(e["_date"]) + " sont en ligne. Elles sont dans l'agenda de l'appli.")
-        probleme |= not ok
+    q = prochain(maintenant, JOURNEE)
+    if q and q <= limite:
+        proposer(k + ":photos", "Photos : " + e["titre"],
+                 "Les photos du " + jour(e["_date"]) + " sont en ligne. Elles sont dans l'agenda de l'appli.", q)
 
 # À la une : notification quand un message marqué « oui » dans la colonne notifier commence.
-# En semaine dès le passage de 7 h 41 (vers 7 h 45), jusqu'à 21 h ; le week-end, le lundi.
+# En semaine dès 7 h 45, jusqu'à 21 h ; le week-end, le lundi.
 # Seulement dans les 7 jours après le début, pour ne jamais renvoyer un vieux message.
 une = agenda_sheet.lire_une() if _feuille is not None else None
 for m in une or []:
@@ -281,17 +362,45 @@ for m in une or []:
     except Exception:
         print("À la une ignoré, date mal écrite :", m.get("titre"))
         continue
-    if not debut or debut > aujourdhui or (aujourdhui - debut).days > 7 or (fin and fin < aujourdhui):
+    if not debut:
         continue
     cle_une = "une-" + slug({"date": m["debut"], "titre": m["titre"]}) + ":une"
-    if cle_une in suivi or not (7 <= maintenant.hour < 21) or week_end:
+    if cle_une in etat:
+        continue
+    q = prochain(max(maintenant, a(debut, *UNE)), UNE)
+    if not q or q > limite or (q.date() - debut).days > 7 or (fin and fin < q.date()):
         continue
     texte_une = m.get("texte", "").replace("\n", " ")
     if len(texte_une) > 160:
         texte_une = texte_une[:157].rsplit(" ", 1)[0] + "..."
-    ok = envoyer(cle_une, "À la une : " + m["titre"], texte_une or "Nouveau message de l'amicale.",
-                 "https://amicalespgerzat-source.github.io/#accueil")
-    probleme |= not ok
+    proposer(cle_une, "À la une : " + m["titre"], texte_une or "Nouveau message de l'amicale.", q,
+             "https://amicalespgerzat-source.github.io/#accueil")
+
+# Ce qui est déjà programmé : on garde si rien n'a changé, sinon on annule
+probleme = False
+if _feuille is None or une is None:
+    # Tableau illisible : on ne touche pas à ce qui est programmé (tout, ou seulement À la une)
+    for c in [c for c in prevues if _feuille is None or c.startswith("une-")]:
+        suivi[c] = en_attente.get(c, prevues[c]["quand"][:10])
+        candidats.pop(c, None)
+for c, p in list(prevues.items()):
+    if c in suivi:
+        continue
+    n = candidats.get(c)
+    if n and signature(n) == p["sig"] and n["quand"].isoformat() == p["quand"]:
+        suivi[c] = en_attente.get(c, p["quand"][:10])
+        del candidats[c]
+    elif annuler(c, p):
+        del prevues[c]
+    else:
+        suivi[c] = en_attente.get(c, p["quand"][:10])
+        candidats.pop(c, None)
+        probleme = True
+
+for c, n in sorted(candidats.items(), key=lambda x: x[1]["quand"]):
+    probleme |= not envoyer(c, n["titre"], n["texte"], n["url"], n["quand"])
+
+fichier_prevu.write_text(json.dumps(prevues, ensure_ascii=False, indent=1, sort_keys=True) + "\n", encoding="utf-8")
 
 # On oublie les dates passées depuis plus de 30 jours
 garder = {}
