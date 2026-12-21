@@ -8,7 +8,7 @@
 #   BUREAU_URL : script Google « Bureau de l'amicale » (appli/bureau/Code.gs, adresse avec ?jeton=...) :
 #                adhésions de l'année, événements sportifs, boîte à idées, naissance et mariage, locations de matériel,
 #                boutique à distribuer (on lui envoie les commandes HelloAsso) ;
-#   HELLOASSO_ID, HELLOASSO_SECRET : inscriptions et montants encaissés sur HelloAsso, par formulaire ;
+#   (HelloAsso : lu par le script Bureau depuis sa V10, plus ici) ;
 #   ONESIGNAL_CLE : nombre de téléphones qui reçoivent les notifications.
 # Chaque partie qui échoue est simplement absente : les comptes restent publiés.
 import base64, datetime, json, os, pathlib, re, sys, urllib.parse, urllib.request
@@ -57,128 +57,9 @@ def lire_json(url, donnees=None, entetes=None):
 extra = {}
 commandes_boutique = None
 
-# 1 ter. HelloAsso : pour chaque formulaire HelloAsso de l'agenda (12 derniers mois et à venir) et de l'onglet Adhésion,
-# nombre de commandes, de places et montant encaissé.
-HA_ID, HA_SECRET = os.environ.get("HELLOASSO_ID", "").strip(), os.environ.get("HELLOASSO_SECRET", "").strip()
-TYPES = {"evenements": "Event", "adhesions": "Membership", "boutiques": "Shop", "formulaires": "PaymentForm", "collectes": "CrowdFunding", "paiements": "PaymentForm"}
-if HA_ID and HA_SECRET:
-    try:
-        sys.path.insert(0, ".github")
-        import agenda_sheet
-        limite = (datetime.date.today() - datetime.timedelta(days=365)).isoformat()
-        formulaires = []
-        f = agenda_sheet.lire_agenda()
-        for e in (f[1] if f else []):
-            if (e.get("date") or "") >= limite:
-                formulaires.append((e.get("titre", ""), e.get("date", ""), e.get("lien", "")))
-        for e in (agenda_sheet.lire_adhesion() or []):
-            if not e.get("fin") or e["fin"] >= limite:
-                formulaires.append((e.get("titre", ""), e.get("fin", ""), e.get("lien", "")))
-        API = "https://api.helloasso.com"
-        jeton = lire_json(API + "/oauth2/token", {"grant_type": "client_credentials", "client_id": HA_ID, "client_secret": HA_SECRET})["access_token"]
-        vus, liste = set(), []
-        for titre, date, lien in formulaires:
-            m = re.search(r"helloasso\.com/associations/([^/]+)/([^/]+)/([^/?#]+)", lien or "")
-            if not m or m.group(3) in vus:
-                continue
-            vus.add(m.group(3))
-            commandes, places, total, page = set(), 0, 0, 1
-            while True:
-                q = urllib.parse.urlencode({"pageSize": 100, "pageIndex": page})
-                rep = lire_json(f"{API}/v5/organizations/{m.group(1)}/forms/{TYPES.get(m.group(2), 'Event')}/{m.group(3)}/items?{q}", entetes={"Authorization": "Bearer " + jeton})
-                for it in rep.get("data") or []:
-                    if it.get("state") in ("Canceled", "Refunded", "Refused", "Abandoned", "Deleted", "Contested"):
-                        continue
-                    commandes.add((it.get("order") or {}).get("id") or it.get("id"))
-                    places += 1
-                    total += it.get("amount") or 0
-                pag = rep.get("pagination") or {}
-                if page >= (pag.get("totalPages") or 1) or not rep.get("data"):
-                    break
-                page += 1
-            liste.append({"titre": titre, "date": date, "commandes": len(commandes), "places": places, "montant": round(total / 100, 2)})
-        extra["helloasso"] = sorted(liste, key=lambda x: x["date"], reverse=True)
-        # Boutiques HelloAsso de l'amicale : une ligne par article commandé (pour la distribution)
-        ORGA = "amicale-des-sapeurs-pompiers-de-gerzat"
-        nom = lambda p: " ".join(x for x in [((p or {}).get("lastName") or "").strip().upper(), ((p or {}).get("firstName") or "").strip().title()] if x)
-        commandes_boutique = []
-        q = urllib.parse.urlencode({"formTypes": "Shop", "pageSize": 100})
-        for f in lire_json(f"{API}/v5/organizations/{ORGA}/forms?{q}", entetes={"Authorization": "Bearer " + jeton}).get("data") or []:
-            page = 1
-            while True:
-                q2 = urllib.parse.urlencode({"pageSize": 100, "pageIndex": page, "withDetails": "true"})
-                rep = lire_json(f"{API}/v5/organizations/{ORGA}/forms/Shop/{f.get('formSlug')}/items?{q2}", entetes={"Authorization": "Bearer " + jeton})
-                for it in rep.get("data") or []:
-                    if it.get("state") in ("Canceled", "Refunded", "Refused", "Abandoned", "Deleted", "Contested"):
-                        continue
-                    detail = [str(c.get("name", "")) + " : " + str(c.get("answer", "")) for c in it.get("customFields") or [] if c.get("answer")]
-                    detail += [str(o.get("name", "")) for o in it.get("options") or [] if o.get("name")]
-                    date = ((it.get("order") or {}).get("date") or "")[:10]
-                    commandes_boutique.append({"id": it.get("id"), "date": "/".join(reversed(date.split("-"))) if date else "",
-                                               "nom": nom(it.get("payer")) or nom(it.get("user")), "article": it.get("name") or "",
-                                               "detail": ", ".join(detail), "montant": round((it.get("amount") or 0) / 100, 2), "boutique": f.get("title") or ""})
-                pag = rep.get("pagination") or {}
-                if page >= (pag.get("totalPages") or 1) or not rep.get("data"):
-                    break
-                page += 1
-        # Articles pris avec l'adhésion (options du formulaire d'adhésion, comme l'écusson) : à distribuer aussi
-        # (version 117, demande de Thomas). Numéro « A » + numéro de l'adhésion + « - » + rang de l'option.
-        q = urllib.parse.urlencode({"formTypes": "Membership", "pageSize": 100})
-        for f in lire_json(f"{API}/v5/organizations/{ORGA}/forms?{q}", entetes={"Authorization": "Bearer " + jeton}).get("data") or []:
-            page = 1
-            while True:
-                q2 = urllib.parse.urlencode({"pageSize": 100, "pageIndex": page, "withDetails": "true"})
-                rep = lire_json(f"{API}/v5/organizations/{ORGA}/forms/Membership/{f.get('formSlug')}/items?{q2}", entetes={"Authorization": "Bearer " + jeton})
-                for it in rep.get("data") or []:
-                    if it.get("state") in ("Canceled", "Refunded", "Refused", "Abandoned", "Deleted", "Contested"):
-                        continue
-                    date = ((it.get("order") or {}).get("date") or "")[:10]
-                    for k, o in enumerate(it.get("options") or []):
-                        if not o.get("name"):
-                            continue
-                        commandes_boutique.append({"id": f"A{it.get('id')}-{k}", "date": "/".join(reversed(date.split("-"))) if date else "",
-                                                   "nom": nom(it.get("user")) or nom(it.get("payer")), "article": o.get("name") or "",
-                                                   "detail": "", "montant": round((o.get("amount") or 0) / 100, 2), "boutique": f.get("title") or "Adhésion"})
-                pag = rep.get("pagination") or {}
-                if page >= (pag.get("totalPages") or 1) or not rep.get("data"):
-                    break
-                page += 1
-    except Exception as e:
-        print("HelloAsso : lecture impossible (" + type(e).__name__ + ").")
-
-# Articles permanents de la boutique (pour séparer la boutique des commandes ponctuelles, comme les t-shirts) :
-# articles HelloAsso sans dates de vente et lignes de l'onglet Boutique de « Gestion affichage » sans dates.
-# Une ligne de l'onglet avec des dates rend l'article ponctuel. Si l'onglet a des articles, un article HelloAsso
-# qui n'y est pas est ponctuel (version 118).
-try:
-    import csv, io
-    perm, ponct = set(), set()
-    cle_art = lambda s: re.sub(r"\s+", " ", (s or "").strip().lower())
-    ha = pathlib.Path(__file__).resolve().parent.parent / "boutique" / "helloasso.json"
-    if ha.exists():
-        for b in json.loads(ha.read_text(encoding="utf-8")) or []:
-            for a in b.get("articles") or []:
-                (ponct if a.get("debut_vente") or a.get("fin_vente") else perm).add(cle_art(a.get("nom")))
-    u = "https://docs.google.com/spreadsheets/d/1-ANd1ryleo8jOcjUr5rnV2J7HfhO6sL6G3bcjBg8ZNg/gviz/tq?tqx=out:csv&headers=1&sheet=Boutique"
-    with urllib.request.urlopen(urllib.request.Request(u, headers={"User-Agent": "amicale-bureau"}), timeout=60) as rep:
-        lignes = list(csv.reader(io.StringIO(rep.read().decode("utf-8"))))
-    if len(lignes) > 1:
-        # Version 118 (demande de Thomas) : quand l'onglet a des articles, lui seul dit ce qui est permanent.
-        # Un article HelloAsso absent de l'onglet (t-shirts...) est une commande ponctuelle.
-        perm = set()
-        tt = [cle_art(x) for x in lignes[0]]
-        col = lambda m: next((i for i, x in enumerate(tt) if x.startswith(m)), -1)
-        ca, cd, cf = col("article"), col("début"), col("fin")
-        for l in lignes[1:]:
-            n = cle_art(l[ca]) if 0 <= ca < len(l) else ""
-            if not n: continue
-            dates = any(0 <= c < len(l) and l[c].strip() for c in (cd, cf))
-            if dates: ponct.add(n); perm.discard(n)
-            elif n not in ponct: perm.add(n)
-    if perm:
-        extra["boutique_permanents"] = sorted(perm)
-except Exception as e:
-    print("Articles de la boutique : lecture impossible (" + type(e).__name__ + ").")
+# 1 ter. HelloAsso : depuis le script Bureau V10 (21/12/2026, demande de Thomas), c'est le script Google qui lit HelloAsso
+# toutes les heures (commandes de la boutique, options des adhésions, totaux par formulaire, articles permanents).
+# Ce fichier ne lit plus HelloAsso et n'envoie plus de commandes : il recopie ce que le script renvoie.
 
 # 1 bis. Script Google « Bureau de l'amicale » : listing, sport, idées, naissance, matériel,
 # et boutique (on lui envoie les commandes HelloAsso, il les range dans son tableau à cocher)
@@ -215,8 +96,10 @@ if B_URL:
         if b.get("ok"):
             # L'adresse du script (avec son jeton) va dans le fichier chiffré : l'appli s'en sert pour lire et cocher en direct
             extra["script"] = B_URL
-            for k in ("amicalistes", "sportifs", "idees", "naissance", "materiel", "listes", "tournees"):
-                if isinstance(b.get(k), dict) and not b[k].get("erreur"):
+            for k in ("amicalistes", "sportifs", "idees", "naissance", "materiel", "listes", "tournees", "helloasso", "boutique_permanents"):
+                if isinstance(b.get(k), list):
+                    extra[k] = b[k]
+                elif isinstance(b.get(k), dict) and not b[k].get("erreur"):
                     extra[k] = b[k]
                 elif isinstance(b.get(k), dict):
                     print("Script Bureau,", k, ":", b[k]["erreur"])
