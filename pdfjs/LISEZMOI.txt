@@ -1,0 +1,5 @@
+pdf.js 6.5.438 (Mozilla, licence Apache 2.0, paquet npm pdfjs-dist, build « legacy » pour les vieux téléphones).
+Version 130 : sert à afficher dans l'appli les justificatifs d'encaissement des tournées (espace bureau).
+build.py recopie ce dossier tel quel dans pdfjs/ du site. L'appli ne le charge que quand on ouvre un justificatif.
+Pour changer de version : npm pack pdfjs-dist@<version>, reprendre legacy/build/pdf.min.mjs et pdf.worker.min.mjs (renommés en .js pour être servis comme du JavaScript),
+wasm/ (sans quickjs), standard_fonts/ et iccs/.
