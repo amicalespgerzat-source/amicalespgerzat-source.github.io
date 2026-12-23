@@ -7,7 +7,7 @@
 # Depuis la version 111 (icônes de l'espace bureau), en plus, si les secrets existent :
 #   BUREAU_URL : script Google « Bureau de l'amicale » (appli/bureau/Code.gs, adresse avec ?jeton=...) :
 #                adhésions de l'année, événements sportifs, boîte à idées, naissance et mariage, locations de matériel,
-#                boutique à distribuer (on lui envoie les commandes HelloAsso) ;
+#                boutique à distribuer, totaux HelloAsso et articles permanents (lus par le script lui-même depuis sa V10) ;
 #   (HelloAsso : lu par le script Bureau depuis sa V10, plus ici) ;
 #   ONESIGNAL_CLE : nombre de téléphones qui reçoivent les notifications.
 # Chaque partie qui échoue est simplement absente : les comptes restent publiés.
@@ -55,7 +55,6 @@ def lire_json(url, donnees=None, entetes=None):
 
 
 extra = {}
-commandes_boutique = None
 
 # 1 ter. HelloAsso : depuis le script Bureau V10 (21/12/2026, demande de Thomas), c'est le script Google qui lit HelloAsso
 # toutes les heures (commandes de la boutique, options des adhésions, totaux par formulaire, articles permanents).
@@ -86,13 +85,7 @@ if B_URL:
     if B_URL.count("http") > 1: pb.append("contient deux adresses")
     if pb: print("Secret BUREAU_URL à vérifier : " + ", ".join(pb) + ".")
     try:
-        if commandes_boutique is not None:
-            req = urllib.request.Request(B_URL, data=json.dumps({"commandes": commandes_boutique}).encode("utf-8"),
-                                         headers={"User-Agent": "amicale-bureau", "Content-Type": "application/json"})
-            with urllib.request.urlopen(req, timeout=120) as rep:
-                b = json.loads(rep.read().decode("utf-8") or "{}")
-        else:
-            b = lire_json(B_URL)
+        b = lire_json(B_URL)
         if b.get("ok"):
             # L'adresse du script (avec son jeton) va dans le fichier chiffré : l'appli s'en sert pour lire et cocher en direct
             extra["script"] = B_URL
