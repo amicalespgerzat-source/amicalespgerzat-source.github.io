@@ -750,6 +750,9 @@ const INSCRIPTIONS = [
 
 /* Lancé une fois le bon code entré */
 function demarrer() {
+/* Version 132 : la carte METRO passe des Avantages à l'espace bureau */
+document.querySelectorAll('#vue-activites a[href="#metro"]').forEach(a => a.remove());
+document.querySelectorAll('#vue-metro a[href="#activites"]').forEach(a => { a.setAttribute("href", "#bureau"); });
 /* Accueil ou page Matériel, selon l'adresse */
 (function () {
   let vu = false;
@@ -767,14 +770,14 @@ function demarrer() {
     let nom = h === "textile" ? "boutique" : vues[h] ? h : /^evt-/.test(h) ? "evenement" : /^photos-/.test(h) ? "photos" : "accueil";
     if (nom === "accueil" && !vu) nom = "bienvenue";
     if (bloquee) nom = "bienvenue";
-    if (nom === "bureau" && !window.bureauOuvert) { nom = "accueil"; history.replaceState(null, "", "#accueil"); }
+    if ((nom === "bureau" || nom === "metro") && !window.bureauOuvert) { nom = "accueil"; history.replaceState(null, "", "#accueil"); }
     Object.keys(vues).forEach(k => { document.getElementById(vues[k]).hidden = k !== nom; });
     const barre = document.getElementById("barre");
     if (barre) {
       barre.hidden = nom === "bienvenue";
       document.body.classList.toggle("avec-barre", !barre.hidden);
       document.documentElement.classList.toggle("avec-barre", !barre.hidden);
-      const groupe = ["evenement", "photos", "albums"].includes(nom) ? "agenda" : ["cafe", "materiel", "metro", "sport", "naissance", "repas", "noel", "tv"].includes(nom) ? "activites" : ["cr", "comptes"].includes(nom) ? "documents" : nom;
+      const groupe = ["evenement", "photos", "albums"].includes(nom) ? "agenda" : ["cafe", "materiel", "sport", "naissance", "repas", "noel", "tv"].includes(nom) ? "activites" : ["cr", "comptes"].includes(nom) ? "documents" : nom;
       barre.querySelectorAll("a").forEach(a => a.classList.toggle("on", a.dataset.v === groupe));
     }
     scrollTo(0, 0);
@@ -817,7 +820,7 @@ function demarrer() {
   ok.addEventListener("click", () => { aide.hidden = true; plein(true); derniere = 0; });
   ecran.addEventListener("click", () => {
     const t = Date.now();
-    if (t - derniere < 450) { derniere = 0; location.hash = "#activites"; return; }
+    if (t - derniere < 450) { derniere = 0; location.hash = "#bureau"; return; }
     derniere = t;
   });
   function changer() {
@@ -1973,10 +1976,11 @@ function demarrer() {
         { k: "bout", ico: "🛍️", titre: "Boutique", info: ls ? (nb(ls.boutique, estPerm) ? nb(ls.boutique, estPerm) + " à distribuer" : "Tout est distribué") : "À installer", alerte: ls && nb(ls.boutique, estPerm) },
         nbP ? { k: "ponct", ico: "👕", titre: "Commandes ponctuelles", info: nb(ls.boutique, l => !estPerm(l)) ? nb(ls.boutique, l => !estPerm(l)) + " à remettre" : "Tout est remis", alerte: nb(ls.boutique, l => !estPerm(l)) } : null,
         { k: "noel", ico: "🎁", titre: "Cartes Noël", info: !noelOn ? "Vide pour l'instant" : ls ? (nb(ls.noel) ? nb(ls.noel) + " à remettre" : "Toutes remises") : "À installer" },
-        { k: "tour", ico: "📅", titre: "Tournées", info: "Avancement" }
+        { k: "tour", ico: "📅", titre: "Tournées", info: "Avancement" },
+        { page: "#metro", ico: "💳", titre: "Carte METRO", info: "À montrer en caisse" }
       ].filter(Boolean).concat((c.tuiles || []).filter(t => /^https:\/\//.test(t.lien || "")).map(t => ({ lien: t.lien, ico: "📊", titre: t.titre || "", info: t.texte || "" })));
-      document.getElementById("bureau-grille").innerHTML = tuiles.map(t => (t.lien ? '<a class="bu-tu" target="_blank" rel="noopener" href="' + esc(t.lien) + '">' : '<button class="bu-tu' + (t.alerte ? ' alerte' : '') + '" type="button" data-bu="' + t.k + '">') +
-        '<i aria-hidden="true">' + t.ico + '</i><b>' + esc(t.titre) + '</b>' + (t.info ? '<span>' + esc(t.info) + '</span>' : '') + (t.lien ? '</a>' : '</button>')).join("");
+      document.getElementById("bureau-grille").innerHTML = tuiles.map(t => (t.page ? '<a class="bu-tu" href="' + t.page + '">' : t.lien ? '<a class="bu-tu" target="_blank" rel="noopener" href="' + esc(t.lien) + '">' : '<button class="bu-tu' + (t.alerte ? ' alerte' : '') + '" type="button" data-bu="' + t.k + '">') +
+        '<i aria-hidden="true">' + t.ico + '</i><b>' + esc(t.titre) + '</b>' + (t.info ? '<span>' + esc(t.info) + '</span>' : '') + (t.page || t.lien ? '</a>' : '</button>')).join("");
       document.getElementById("bureau-panneaux").innerHTML = Object.keys(pan).map(k => '<div class="bu-pan" data-pan="' + k + '" hidden>' + pan[k] + '</div>').join("");
       cBureau = c;
       if (ouvertK) document.querySelectorAll("#vue-bureau .bu-pan").forEach(p => { p.hidden = p.dataset.pan !== ouvertK; });
@@ -2225,7 +2229,7 @@ function demarrer() {
     });
     /* En quittant la page Bureau, on referme : le code sera redemandé */
     addEventListener("hashchange", () => {
-      if (location.hash !== "#bureau" && window.bureauOuvert) {
+      if (location.hash !== "#bureau" && location.hash !== "#metro" && window.bureauOuvert) {
         window.bureauOuvert = false;
         cBureau = null;
         ["bureau-grille", "bureau-panneaux", "bureau-comptes"].forEach(i => { document.getElementById(i).innerHTML = ""; });
